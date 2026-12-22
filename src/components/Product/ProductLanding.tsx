@@ -359,25 +359,9 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
 
   return (
     <div className={styles.container}>
-      <div style={{ maxWidth: '1440px', width: '100%', margin: '0 auto 14px', padding: '0 var(--space-4)' }}>
-        <Link
-          href={`/${lang}`}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '13px',
-            fontWeight: 700,
-            color: '#333',
-            textDecoration: 'none',
-            background: '#fff',
-            border: '1px solid #e5e0d5',
-            padding: '7px 14px',
-            borderRadius: '999px',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-          }}
-        >
-          <span>{isAr ? '→' : '←'}</span>
+      <div className={styles.backBar}>
+        <Link href={`/${lang}`} className={styles.backToStoreBtn}>
+          <span className={styles.backArrow}>{isAr ? '→' : '←'}</span>
           <span>{isAr ? 'العودة لكل المنتجات' : 'Back to All Products'}</span>
         </Link>
       </div>

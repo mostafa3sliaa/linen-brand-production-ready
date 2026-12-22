@@ -235,11 +235,6 @@ export default function StorefrontHome({
               ? `عدد المنتجات المتوفرة: ${filteredProducts.length}`
               : `${filteredProducts.length} Products Available`}
           </span>
-          <span className={styles.slideshowHint}>
-            {isAr
-              ? '✨ قف بالماوس أو المس الصورة لتثبيتها'
-              : '✨ Hover or hold to pause slideshow'}
-          </span>
         </div>
 
         {filteredProducts.length === 0 ? (
