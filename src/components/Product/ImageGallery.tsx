@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, MouseEvent, useEffect, useMemo } from 'react';
+import { useState, useRef, MouseEvent, TouchEvent, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import styles from './ImageGallery.module.css';
 
@@ -23,6 +23,7 @@ type Props = {
   colors: Color[];
   productImages?: string[];
   activeColorId: string;
+  colorTrigger?: number;
   onColorChange: (color: Color) => void;
   isAr: boolean;
   gender: 'men' | 'women';
@@ -32,6 +33,7 @@ export default function ImageGallery({
   colors,
   productImages,
   activeColorId,
+  colorTrigger = 0,
   onColorChange,
   isAr,
   gender,
@@ -39,15 +41,12 @@ export default function ImageGallery({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoomStyle, setZoomStyle] = useState({});
   const [isZooming, setIsZooming] = useState(false);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
 
   const activeColor = colors.find((c) => c.id === activeColorId) || colors[0];
 
-  // Build unified gallery list where each color's bound images are included and mapped to their color
+  // Build unified gallery list preserving uploaded order and mapping each image to its color owner
   const galleryImages: GalleryItem[] = useMemo(() => {
-    const items: GalleryItem[] = [];
-    const ownerCount = new Map<string, number>();
-
     const getColorImgs = (c: Color): string[] => {
       if (gender === 'women' && Array.isArray(c.femaleImages) && c.femaleImages.length > 0) {
         return c.femaleImages;
@@ -55,82 +54,90 @@ export default function ImageGallery({
       return Array.isArray(c.images) ? c.images : [];
     };
 
-    // Count how many colors reference each image URL
+    const ownersBySrc = new Map<string, Color[]>();
     for (const c of colors) {
       const uniqueForColor = new Set(getColorImgs(c).filter(Boolean));
       uniqueForColor.forEach((src) => {
-        ownerCount.set(src, (ownerCount.get(src) || 0) + 1);
+        const list = ownersBySrc.get(src) || [];
+        list.push(c);
+        ownersBySrc.set(src, list);
       });
     }
 
-    const addedSrcs = new Set<string>();
+    const orderedSrcs: string[] = [];
+    const pushUnique = (src?: string) => {
+      if (src && !orderedSrcs.includes(src)) {
+        orderedSrcs.push(src);
+      }
+    };
 
-    // Add every color's images in order
+    // Keep general uploaded images in their original order when gender is men (or no femaleImages)
+    const hasFemale = gender === 'women' && colors.some((c) => Array.isArray(c.femaleImages) && c.femaleImages.length > 0);
+    if (!hasFemale && Array.isArray(productImages) && productImages.length > 0) {
+      productImages.forEach(pushUnique);
+    }
+
+    // Add all color images (ensures every bound image & women's images are always included)
     for (const c of colors) {
-      const imgs = getColorImgs(c);
-      const label = isAr ? c.label?.ar || c.label?.en || '' : c.label?.en || c.label?.ar || '';
-      imgs.forEach((src, i) => {
-        if (!src || addedSrcs.has(src)) return;
-        addedSrcs.add(src);
-        items.push({
-          id: `${c.id}-${i}`,
-          src,
-          label,
-          color: c,
-          isExclusiveToColor: (ownerCount.get(src) || 0) === 1,
-        });
-      });
+      getColorImgs(c).forEach(pushUnique);
     }
 
-    // Append any extra general product images not explicitly bound to a color
-    if (Array.isArray(productImages)) {
-      productImages.forEach((src, i) => {
-        if (!src || addedSrcs.has(src)) return;
-        addedSrcs.add(src);
-        items.push({
-          id: `prod-img-${i}`,
-          src,
-          label: isAr ? activeColor?.label?.ar || '' : activeColor?.label?.en || '',
-        });
-      });
+    if (orderedSrcs.length === 0) {
+      orderedSrcs.push('/images/black-suit.jpg');
     }
 
-    if (items.length === 0) {
-      items.push({
-        id: 'fallback-0',
-        src: '/images/black-suit.jpg',
-        label: isAr ? activeColor?.label?.ar || '' : activeColor?.label?.en || '',
-      });
-    }
+    return orderedSrcs.map((src, i) => {
+      const owners = ownersBySrc.get(src) || [];
+      const primaryOwner = owners[0];
+      const label = primaryOwner
+        ? isAr
+          ? primaryOwner.label?.ar || primaryOwner.label?.en || ''
+          : primaryOwner.label?.en || primaryOwner.label?.ar || ''
+        : isAr
+          ? activeColor?.label?.ar || ''
+          : activeColor?.label?.en || '';
 
-    return items;
+      return {
+        id: `${primaryOwner?.id || 'img'}-${i}`,
+        src,
+        label,
+        color: primaryOwner,
+        isExclusiveToColor: owners.length === 1,
+      };
+    });
   }, [colors, productImages, gender, isAr, activeColor?.label?.ar, activeColor?.label?.en]);
 
-  const [activeIndex, setActiveIndex] = useState(0);
-  const isScrollingRef = useRef(false);
-  const hasMountedRef = useRef(false);
+  // Helper to resolve the exact bound image index for the currently selected color
+  const findIndexForColor = (color?: Color): number => {
+    if (!color) return 0;
+    const targetSrc =
+      gender === 'women' && Array.isArray(color.femaleImages) && color.femaleImages.length > 0
+        ? color.femaleImages[0]
+        : color.images?.[0];
 
-  // Smooth horizontal scroll without ever shifting the vertical page
-  const scrollTo = (index: number, notifyColor = true) => {
-    const safeIdx = Math.max(0, Math.min(galleryImages.length - 1, index));
+    if (targetSrc) {
+      const exactIdx = galleryImages.findIndex((item) => item.src === targetSrc);
+      if (exactIdx >= 0) return exactIdx;
+    }
+    const ownerIdx = galleryImages.findIndex((item) => item.color?.id === color.id);
+    return ownerIdx >= 0 ? ownerIdx : 0;
+  };
+
+  const [activeIndex, setActiveIndex] = useState<number>(() => findIndexForColor(activeColor));
+
+  // Immediately jump to the active color's bound image whenever color or gender changes (or same color clicked again)
+  useEffect(() => {
+    const idx = findIndexForColor(activeColor);
+    setActiveIndex(idx);
+  }, [activeColorId, colorTrigger, gender, galleryImages]);
+
+  const goToIndex = (index: number, syncColor = true) => {
+    const total = galleryImages.length;
+    if (total === 0) return;
+    const safeIdx = ((index % total) + total) % total;
     setActiveIndex(safeIdx);
 
-    const container = scrollContainerRef.current;
-    if (container) {
-      const child = container.children[safeIdx] as HTMLElement | undefined;
-      if (child) {
-        const delta = child.getBoundingClientRect().left - container.getBoundingClientRect().left;
-        if (Math.abs(delta) > 2) {
-          isScrollingRef.current = true;
-          container.scrollBy({ left: delta, behavior: 'smooth' });
-          setTimeout(() => {
-            isScrollingRef.current = false;
-          }, 420);
-        }
-      }
-    }
-
-    if (notifyColor) {
+    if (syncColor) {
       const item = galleryImages[safeIdx];
       if (item?.color && item.isExclusiveToColor && item.color.id !== activeColorId) {
         onColorChange(item.color);
@@ -138,69 +145,35 @@ export default function ImageGallery({
     }
   };
 
-  // Whenever the customer clicks a color (or switches gender), jump immediately to that color's bound image!
-  useEffect(() => {
-    if (!activeColor) return;
-    const targetSrc =
-      gender === 'women' && Array.isArray(activeColor.femaleImages) && activeColor.femaleImages.length > 0
-        ? activeColor.femaleImages[0]
-        : activeColor.images?.[0];
-
-    let idx = targetSrc ? galleryImages.findIndex((item) => item.src === targetSrc) : -1;
-    if (idx < 0) {
-      idx = galleryImages.findIndex((item) => item.color?.id === activeColorId);
-    }
-
-    if (idx >= 0) {
-      if (!hasMountedRef.current) {
-        hasMountedRef.current = true;
-        setActiveIndex(idx);
-      } else {
-        scrollTo(idx, false);
-      }
-    } else {
-      hasMountedRef.current = true;
-    }
-  }, [activeColorId, gender, galleryImages]);
-
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') {
-        scrollTo(activeIndex + 1);
+        goToIndex(isAr ? activeIndex - 1 : activeIndex + 1);
       } else if (e.key === 'ArrowLeft') {
-        scrollTo(activeIndex - 1);
+        goToIndex(isAr ? activeIndex + 1 : activeIndex - 1);
       } else if (e.key === 'Escape' && isFullscreen) {
         setIsFullscreen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [galleryImages, activeIndex, isFullscreen]);
+  }, [galleryImages, activeIndex, isFullscreen, isAr]);
 
-  // Sync state on manual swipe
-  const handleScroll = () => {
-    const container = scrollContainerRef.current;
-    if (!container || isScrollingRef.current) return;
+  // Mobile Touch Swipe
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    touchStartXRef.current = e.touches[0].clientX;
+  };
 
-    const contRect = container.getBoundingClientRect();
-    let closestIdx = activeIndex;
-    let minDiff = Infinity;
-
-    for (let i = 0; i < container.children.length; i++) {
-      const child = container.children[i] as HTMLElement;
-      const diff = Math.abs(child.getBoundingClientRect().left - contRect.left);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestIdx = i;
-      }
-    }
-
-    if (closestIdx !== activeIndex && galleryImages[closestIdx]) {
-      setActiveIndex(closestIdx);
-      const item = galleryImages[closestIdx];
-      if (item?.color && item.isExclusiveToColor && item.color.id !== activeColorId) {
-        onColorChange(item.color);
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (touchStartXRef.current === null || galleryImages.length <= 1) return;
+    const diffX = e.changedTouches[0].clientX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(diffX) > 40) {
+      if (diffX < 0) {
+        goToIndex(isAr ? activeIndex - 1 : activeIndex + 1);
+      } else {
+        goToIndex(isAr ? activeIndex + 1 : activeIndex - 1);
       }
     }
   };
@@ -226,63 +199,78 @@ export default function ImageGallery({
     });
   };
 
+  const safeActiveIndex = Math.max(0, Math.min(galleryImages.length - 1, activeIndex));
+  const currentItem = galleryImages[safeActiveIndex] || galleryImages[0];
+
   return (
     <div className={`${styles.galleryWrapper} ${isFullscreen ? styles.fullscreen : ''}`}>
       {isFullscreen && (
         <button className={styles.closeFullscreen} onClick={() => setIsFullscreen(false)}>✕</button>
       )}
 
-      {/* Main Swipeable Container */}
+      {/* Main Image Stage */}
       <div
-        className={styles.mainContainer}
-        ref={scrollContainerRef}
-        onScroll={handleScroll}
+        className={styles.mainStage}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onClick={() => { if (!isFullscreen && window.innerWidth >= 768) setIsFullscreen(true); }}
       >
-        {galleryImages.map((item, idx) => (
-          <div
-            key={item.id || idx}
-            className={styles.imageItem}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            onClick={() => { if (!isFullscreen && window.innerWidth >= 768) setIsFullscreen(true); }}
-          >
-            <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-              {item.src?.startsWith('data:') || item.src?.startsWith('blob:') ? (
-                <img
-                  src={item.src}
-                  alt={item.label}
-                  className={`${styles.mainImage} ${isZooming && activeIndex === idx ? styles.zoomed : ''}`}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain', ...(isZooming && activeIndex === idx ? zoomStyle : {}) }}
-                />
-              ) : (
-                <Image
-                  src={item.src || '/images/black-suit.jpg'}
-                  alt={item.label}
-                  fill
-                  unoptimized
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  className={`${styles.mainImage} ${isZooming && activeIndex === idx ? styles.zoomed : ''}`}
-                  style={{ objectFit: 'contain', ...(isZooming && activeIndex === idx ? zoomStyle : {}) }}
-                  priority={idx === 0}
-                />
-              )}
-            </div>
+        {currentItem && (
+          <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+            {currentItem.src?.startsWith('data:') || currentItem.src?.startsWith('blob:') ? (
+              <img
+                key={currentItem.src}
+                src={currentItem.src}
+                alt={currentItem.label}
+                className={`${styles.mainImage} ${isZooming ? styles.zoomed : ''}`}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', ...(isZooming ? zoomStyle : {}) }}
+              />
+            ) : (
+              <Image
+                key={currentItem.src}
+                src={currentItem.src || '/images/black-suit.jpg'}
+                alt={currentItem.label}
+                fill
+                unoptimized
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className={`${styles.mainImage} ${isZooming ? styles.zoomed : ''}`}
+                style={{ objectFit: 'contain', ...(isZooming ? zoomStyle : {}) }}
+                priority
+              />
+            )}
           </div>
-        ))}
-      </div>
+        )}
 
-      {/* Pagination dots for Mobile */}
-      {galleryImages.length > 1 && (
-        <div className={styles.pagination}>
-          {galleryImages.map((item, idx) => (
-            <div
-              key={item.id || idx}
-              className={`${styles.dot} ${activeIndex === idx ? styles.activeDot : ''}`}
-              onClick={() => scrollTo(idx)}
-            />
-          ))}
-        </div>
-      )}
+        {/* Prev / Next Arrows */}
+        {galleryImages.length > 1 && (
+          <>
+            <button
+              type="button"
+              className={`${styles.navArrow} ${styles.navArrowPrev}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                goToIndex(safeActiveIndex - 1);
+              }}
+              aria-label={isAr ? 'الصورة السابقة' : 'Previous photo'}
+            >
+              {isAr ? '›' : '‹'}
+            </button>
+            <button
+              type="button"
+              className={`${styles.navArrow} ${styles.navArrowNext}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                goToIndex(safeActiveIndex + 1);
+              }}
+              aria-label={isAr ? 'الصورة التالية' : 'Next photo'}
+            >
+              {isAr ? '‹' : '›'}
+            </button>
+          </>
+        )}
+      </div>
 
       {/* Thumbnails */}
       {!isFullscreen && galleryImages.length > 1 && (
@@ -291,8 +279,8 @@ export default function ImageGallery({
             <button
               key={item.id || idx}
               type="button"
-              onClick={() => scrollTo(idx)}
-              className={`${styles.thumbnailBtn} ${activeIndex === idx ? styles.activeThumb : ''}`}
+              onClick={() => goToIndex(idx)}
+              className={`${styles.thumbnailBtn} ${safeActiveIndex === idx ? styles.activeThumb : ''}`}
               aria-label={item.label}
             >
               {item.src?.startsWith('data:') || item.src?.startsWith('blob:') ? (

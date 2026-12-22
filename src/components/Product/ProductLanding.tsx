@@ -48,6 +48,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   const defaultSize = PRODUCT?.sizes?.[0] || 'L';
 
   const [activeColor, setActiveColor] = useState(defaultColor);
+  const [colorTrigger, setColorTrigger] = useState(0);
   const [activeSize, setActiveSize] = useState(defaultSize);
 
   useEffect(() => {
@@ -372,7 +373,8 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
           <ImageGallery 
             colors={PRODUCT.colors} 
             productImages={PRODUCT.images}
-            activeColorId={activeColor.id} 
+            activeColorId={activeColor.id}
+            colorTrigger={colorTrigger}
             onColorChange={setActiveColor}
             isAr={isAr}
             gender={gender}
@@ -441,7 +443,10 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
               {PRODUCT?.colors?.map((color: any) => (
                 <button
                   key={color.id}
-                  onClick={() => setActiveColor(color)}
+                  onClick={() => {
+                    setActiveColor(color);
+                    setColorTrigger((n) => n + 1);
+                  }}
                   className={`${styles.colorBtn} ${activeColor.id === color.id ? styles.activeColor : ''}`}
                   style={{ backgroundColor: color.id === 'black' ? '#000' : color.id === 'white' ? '#fff' : color.hex || '#d2b48c' }}
                   aria-label={isAr ? color.label.ar : color.label.en}

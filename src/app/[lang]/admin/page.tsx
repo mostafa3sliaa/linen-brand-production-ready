@@ -340,16 +340,14 @@ export default function AdminDashboard() {
     });
   };
 
-  const toggleColorImage = (colorIndex: number, imgUrl: string) => {
+  const selectColorImage = (colorIndex: number, imgUrl: string) => {
     setNewProduct(prev => {
       const updated = [...prev.colors];
-      const currentImgs = updated[colorIndex].images || [];
-      const exists = currentImgs.includes(imgUrl);
+      const currentFirst = updated[colorIndex].images?.[0];
       updated[colorIndex] = {
         ...updated[colorIndex],
-        images: exists
-          ? currentImgs.filter(u => u !== imgUrl)
-          : [...currentImgs, imgUrl],
+        // Single-click binds this exact photo to this color; clicking the same selected photo again unbinds it
+        images: currentFirst === imgUrl ? [] : [imgUrl],
       };
       return { ...prev, colors: updated };
     });
@@ -380,10 +378,9 @@ export default function AdminDashboard() {
       if (uploadedUrls.length > 0) {
         setNewProduct(prev => {
           const updatedColors = [...prev.colors];
-          const existingColorImgs = updatedColors[colorIndex]?.images || [];
           updatedColors[colorIndex] = {
             ...updatedColors[colorIndex],
-            images: [...existingColorImgs, ...uploadedUrls.filter(u => !existingColorImgs.includes(u))],
+            images: [uploadedUrls[0]],
           };
           return {
             ...prev,
@@ -531,14 +528,19 @@ export default function AdminDashboard() {
         : (typeof p.featuresAr === 'string' ? p.featuresAr : 'خامة كتان فاخرة\nمناسب لكل الأوقات'),
       images: allImgs,
       colors: p.colors && p.colors.length > 0 
-        ? p.colors.map((c: any, idx: number) => ({
-            id: c.id || `c-${idx}`,
-            labelAr: c.label?.ar || c.labelAr || 'لون',
-            hex: c.hex || '#000000',
-            images: Array.isArray(c.images) ? c.images.filter(Boolean) : [],
-            femaleImages: Array.isArray(c.femaleImages) ? c.femaleImages.filter(Boolean) : undefined,
-          })) 
-        : [{ id: 'c-black', labelAr: 'أسود', hex: '#000000', images: allImgs }],
+        ? p.colors.map((c: any, idx: number) => {
+            const cImgs = Array.isArray(c.images) ? c.images.filter(Boolean) : [];
+            // If an older multi-color product copied all images to every color, show it unbound so user can cleanly click 1 photo
+            const isLegacyAllCopy = p.colors.length > 1 && allImgs.length > 1 && cImgs.length === allImgs.length;
+            return {
+              id: c.id || `c-${idx}`,
+              labelAr: c.label?.ar || c.labelAr || 'لون',
+              hex: c.hex || '#000000',
+              images: isLegacyAllCopy ? [] : cImgs.slice(0, 1),
+              femaleImages: Array.isArray(c.femaleImages) ? c.femaleImages.filter(Boolean) : undefined,
+            };
+          }) 
+        : [{ id: 'c-black', labelAr: 'أسود', hex: '#000000', images: allImgs.slice(0, 1) }],
       sizes: loadedSizes,
       hasSizeChart: p.hasSizeChart !== false && (!!p.sizeChart || p.hasSizeChart === true),
       videoUrl: p.videoUrl || '',
@@ -1244,19 +1246,18 @@ export default function AdminDashboard() {
                           )}
                         </div>
 
-                        {/* Bind image(s) to this specific color */}
+                        {/* Bind image to this specific color */}
                         <div className={styles.colorBindSection}>
                           <div className={styles.colorBindHeader}>
                             <span>
-                              🖼️ الصور المرتبطة بلون &quot;{color.labelAr || 'اللون'}&quot;
-                              {color.images.length > 0 ? ` (${color.images.length} محددة)` : ' (اضغط على صورة لاختيارها)'}
+                              🖼️ صورة لون &quot;{color.labelAr || 'اللون'}&quot;
+                              {color.images.length > 0 ? ' (✓ مرتبطة بصورة)' : ' (اضغط على صورة واحدة لربطها)'}
                             </span>
                             <label className={styles.colorUploadBtn}>
                               <span>+ رفع صورة لهذا اللون</span>
                               <input
                                 type="file"
                                 accept="image/*"
-                                multiple
                                 style={{ display: 'none' }}
                                 onChange={(e) => handleColorImageUpload(colorIdx, e)}
                               />
@@ -1270,20 +1271,19 @@ export default function AdminDashboard() {
                           ) : (
                             <div className={styles.colorImagePicker}>
                               {newProduct.images.map((imgUrl, imgIdx) => {
-                                const selectedPos = color.images.indexOf(imgUrl);
-                                const isSelected = selectedPos >= 0;
+                                const isSelected = color.images[0] === imgUrl;
                                 return (
                                   <button
                                     key={`${color.id}-img-${imgIdx}`}
                                     type="button"
-                                    onClick={() => toggleColorImage(colorIdx, imgUrl)}
+                                    onClick={() => selectColorImage(colorIdx, imgUrl)}
                                     className={`${styles.colorImageOption} ${isSelected ? styles.colorImageOptionSelected : ''}`}
-                                    title={isSelected ? 'اضغط لإلغاء ربط الصورة بهذا اللون' : 'اضغط لربط الصورة بهذا اللون'}
+                                    title={isSelected ? 'هذه هي الصورة المرتبطة بهذا اللون' : 'اضغط لربط هذه الصورة بهذا اللون'}
                                   >
                                     <img src={imgUrl} alt="" />
                                     {isSelected && (
                                       <span className={styles.colorImageBadge}>
-                                        {selectedPos === 0 ? '✓ أساسية' : `✓ ${selectedPos + 1}`}
+                                        ✓ صورة اللون
                                       </span>
                                     )}
                                   </button>
