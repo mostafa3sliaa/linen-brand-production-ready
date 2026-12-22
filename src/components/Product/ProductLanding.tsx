@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import ImageGallery from './ImageGallery';
 import SizeGuideModal from './SizeGuideModal';
 import MiniCartDrawer from './MiniCartDrawer';
@@ -358,11 +359,35 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
 
   return (
     <div className={styles.container}>
+      <div style={{ maxWidth: '1440px', width: '100%', margin: '0 auto 14px', padding: '0 var(--space-4)' }}>
+        <Link
+          href={`/${lang}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '13px',
+            fontWeight: 700,
+            color: '#333',
+            textDecoration: 'none',
+            background: '#fff',
+            border: '1px solid #e5e0d5',
+            padding: '7px 14px',
+            borderRadius: '999px',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+          }}
+        >
+          <span>{isAr ? '→' : '←'}</span>
+          <span>{isAr ? 'العودة لكل المنتجات' : 'Back to All Products'}</span>
+        </Link>
+      </div>
+
       <div className={styles.grid}>
         
         <div className={styles.gallerySection}>
           <ImageGallery 
             colors={PRODUCT.colors} 
+            productImages={PRODUCT.images}
             activeColorId={activeColor.id} 
             onColorChange={setActiveColor}
             isAr={isAr}
@@ -465,14 +490,25 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
             {/* Dynamic Size Info */}
             {PRODUCT?.hasSizeChart !== false && PRODUCT?.sizeChart?.[activeSize] && (
               <div className={styles.dynamicSizeInfo}>
-                <div className={styles.sizeInfoWeight}>
-                  <span>{isAr ? 'الوزن المناسب:' : 'Ideal Weight:'}</span>
-                  <strong>{PRODUCT.sizeChart[activeSize]?.weight || '-'}</strong>
-                </div>
+                {String(PRODUCT.sizeChart[activeSize]?.weight || '').trim() !== '' && (
+                  <div className={styles.sizeInfoWeight}>
+                    <span>{isAr ? 'الوزن المناسب:' : 'Ideal Weight:'}</span>
+                    <strong>{PRODUCT.sizeChart[activeSize].weight}</strong>
+                  </div>
+                )}
                 <div className={styles.sizeMeasurements}>
-                  {PRODUCT.sizeChart[activeSize]?.shirtWidth && <span>{isAr ? 'عرض القميص' : 'Shirt Width'}: {PRODUCT.sizeChart[activeSize]?.shirtWidth} {isAr ? 'سم' : 'cm'}</span>}
-                  {PRODUCT.sizeChart[activeSize]?.shirtLength && <span>{isAr ? 'طول القميص' : 'Shirt Length'}: {PRODUCT.sizeChart[activeSize]?.shirtLength} {isAr ? 'سم' : 'cm'}</span>}
-                  {PRODUCT.sizeChart[activeSize]?.pantsLength && <span>{isAr ? 'طول البنطلون' : 'Pants Length'}: {PRODUCT.sizeChart[activeSize]?.pantsLength} {isAr ? 'سم' : 'cm'}</span>}
+                  {String(PRODUCT.sizeChart[activeSize]?.shirtWidth || '').trim() !== '' && (
+                    <span>{isAr ? 'العرض' : 'Width'}: {PRODUCT.sizeChart[activeSize].shirtWidth} {isAr ? 'سم' : 'cm'}</span>
+                  )}
+                  {String(PRODUCT.sizeChart[activeSize]?.shirtLength || '').trim() !== '' && (
+                    <span>{isAr ? 'الطول' : 'Length'}: {PRODUCT.sizeChart[activeSize].shirtLength} {isAr ? 'سم' : 'cm'}</span>
+                  )}
+                  {String(PRODUCT.sizeChart[activeSize]?.sleeve || '').trim() !== '' && (
+                    <span>{isAr ? 'طول الكم' : 'Sleeve'}: {PRODUCT.sizeChart[activeSize].sleeve} {isAr ? 'سم' : 'cm'}</span>
+                  )}
+                  {String(PRODUCT.sizeChart[activeSize]?.pantsLength || '').trim() !== '' && (
+                    <span>{isAr ? 'طول البنطلون' : 'Pants Length'}: {PRODUCT.sizeChart[activeSize].pantsLength} {isAr ? 'سم' : 'cm'}</span>
+                  )}
                 </div>
               </div>
             )}

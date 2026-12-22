@@ -3,6 +3,58 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import styles from './AdminDashboard.module.css';
 
+type SizeChartRow = {
+  shirtWidth: string;
+  shirtLength: string;
+  sleeve?: string;
+  pantsLength: string;
+  weight: string;
+};
+
+type AdminColor = {
+  id: string;
+  labelAr: string;
+  hex: string;
+  images: string[];
+  femaleImages?: string[];
+};
+
+const DEFAULT_SIZE_CHART: Record<string, SizeChartRow> = {
+  S: { shirtWidth: '50', shirtLength: '66', sleeve: '', pantsLength: '96', weight: 'من 45 كيلو إلى 55 كيلو' },
+  M: { shirtWidth: '52', shirtLength: '68', sleeve: '', pantsLength: '98', weight: 'من 50 كيلو إلى 60 كيلو' },
+  L: { shirtWidth: '54', shirtLength: '70', sleeve: '', pantsLength: '99', weight: 'من 60 كيلو إلى 70 كيلو' },
+  XL: { shirtWidth: '56', shirtLength: '70', sleeve: '', pantsLength: '100', weight: 'من 70 كيلو إلى 80 كيلو' },
+  '2XL': { shirtWidth: '58', shirtLength: '72', sleeve: '', pantsLength: '100', weight: 'من 80 كيلو إلى 90 كيلو' },
+  '3XL': { shirtWidth: '60', shirtLength: '72', sleeve: '', pantsLength: '102', weight: 'من 90 كيلو إلى 100 كيلو' },
+  '4XL': { shirtWidth: '62', shirtLength: '75', sleeve: '', pantsLength: '102', weight: 'من 100 كيلو إلى 110 كيلو' },
+  '5XL': { shirtWidth: '65', shirtLength: '76', sleeve: '', pantsLength: '104', weight: 'من 110 كيلو إلى 115 كيلو' },
+  '6XL': { shirtWidth: '69', shirtLength: '78', sleeve: '', pantsLength: '106', weight: 'من 115 كيلو إلى 120 كيلو' },
+};
+
+function buildEditableSizeChart(
+  sizes: string[],
+  existing?: Record<string, any>
+): Record<string, SizeChartRow> {
+  const result: Record<string, SizeChartRow> = {};
+  for (const s of sizes) {
+    const src = existing?.[s];
+    if (src && typeof src === 'object') {
+      result[s] = {
+        shirtWidth: src.shirtWidth !== undefined && src.shirtWidth !== null ? String(src.shirtWidth) : '',
+        shirtLength: src.shirtLength !== undefined && src.shirtLength !== null ? String(src.shirtLength) : '',
+        sleeve: src.sleeve !== undefined && src.sleeve !== null ? String(src.sleeve) : '',
+        pantsLength: src.pantsLength !== undefined && src.pantsLength !== null ? String(src.pantsLength) : '',
+        weight: src.weight !== undefined && src.weight !== null ? String(src.weight) : '',
+      };
+    } else if (DEFAULT_SIZE_CHART[s]) {
+      result[s] = { ...DEFAULT_SIZE_CHART[s] };
+    } else {
+      result[s] = { shirtWidth: '', shirtLength: '', sleeve: '', pantsLength: '', weight: '' };
+    }
+  }
+  return result;
+}
+
 export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
@@ -30,7 +82,20 @@ export default function AdminDashboard() {
   const [customSizeInput, setCustomSizeInput] = useState('');
 
   // New Product Form State
-  const [newProduct, setNewProduct] = useState({
+  const [newProduct, setNewProduct] = useState<{
+    id: string;
+    nameAr: string;
+    nameEn: string;
+    price: number;
+    shipping: number;
+    featuresAr: string;
+    images: string[];
+    colors: AdminColor[];
+    sizes: string[];
+    hasSizeChart: boolean;
+    videoUrl: string;
+    sizeChart: Record<string, SizeChartRow>;
+  }>({
     id: '',
     nameAr: '',
     nameEn: '',
@@ -39,12 +104,12 @@ export default function AdminDashboard() {
     featuresAr: 'خامة كتان فاخرة\nمناسب لكل الأوقات\nألوان أنيقة وعصرية',
     images: [] as string[],
     colors: [
-      { id: 'c-black', labelAr: 'أسود', hex: '#000000' }
+      { id: 'c-black', labelAr: 'أسود', hex: '#000000', images: [] }
     ],
     sizes: ['M', 'L', 'XL', '2XL', '3XL', '4XL'],
     hasSizeChart: true,
     videoUrl: '',
-    sizeChart: undefined as any,
+    sizeChart: buildEditableSizeChart(['M', 'L', 'XL', '2XL', '3XL', '4XL']),
   });
 
   // Available size presets
@@ -246,17 +311,24 @@ export default function AdminDashboard() {
   };
 
   const removeImage = (index: number) => {
-    setNewProduct(prev => ({
-      ...prev,
-      images: prev.images.filter((_, i) => i !== index)
-    }));
+    setNewProduct(prev => {
+      const removedUrl = prev.images[index];
+      return {
+        ...prev,
+        images: prev.images.filter((_, i) => i !== index),
+        colors: prev.colors.map(c => ({
+          ...c,
+          images: c.images.filter(url => url !== removedUrl),
+        })),
+      };
+    });
   };
 
   // Colors management
   const addColor = () => {
     setNewProduct(prev => ({
       ...prev,
-      colors: [...prev.colors, { id: `c-${Date.now()}`, labelAr: 'لون جديد', hex: '#666666' }]
+      colors: [...prev.colors, { id: `c-${Date.now()}`, labelAr: 'لون جديد', hex: '#666666', images: [] }]
     }));
   };
 
@@ -266,6 +338,67 @@ export default function AdminDashboard() {
       updated[index] = { ...updated[index], [key]: value };
       return { ...prev, colors: updated };
     });
+  };
+
+  const toggleColorImage = (colorIndex: number, imgUrl: string) => {
+    setNewProduct(prev => {
+      const updated = [...prev.colors];
+      const currentImgs = updated[colorIndex].images || [];
+      const exists = currentImgs.includes(imgUrl);
+      updated[colorIndex] = {
+        ...updated[colorIndex],
+        images: exists
+          ? currentImgs.filter(u => u !== imgUrl)
+          : [...currentImgs, imgUrl],
+      };
+      return { ...prev, colors: updated };
+    });
+  };
+
+  const handleColorImageUpload = async (colorIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setUploading(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of Array.from(files)) {
+        const compressedBlob = await compressImage(file);
+        const formData = new FormData();
+        formData.append('file', compressedBlob, file.name);
+
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await res.json();
+        if (data?.url) {
+          uploadedUrls.push(data.url);
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        setNewProduct(prev => {
+          const updatedColors = [...prev.colors];
+          const existingColorImgs = updatedColors[colorIndex]?.images || [];
+          updatedColors[colorIndex] = {
+            ...updatedColors[colorIndex],
+            images: [...existingColorImgs, ...uploadedUrls.filter(u => !existingColorImgs.includes(u))],
+          };
+          return {
+            ...prev,
+            images: [...prev.images, ...uploadedUrls.filter(u => !prev.images.includes(u))],
+            colors: updatedColors,
+          };
+        });
+      }
+    } catch (err) {
+      console.error("Color image upload error:", err);
+      alert("حدث خطأ أثناء رفع صورة اللون");
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
   };
 
   const removeColor = (index: number) => {
@@ -283,23 +416,66 @@ export default function AdminDashboard() {
   const toggleSize = (size: string) => {
     setNewProduct(prev => {
       const exists = prev.sizes.includes(size);
-      const updated = exists ? prev.sizes.filter(s => s !== size) : [...prev.sizes, size];
-      return { ...prev, sizes: updated };
+      const updatedSizes = exists ? prev.sizes.filter(s => s !== size) : [...prev.sizes, size];
+      const nextChart = { ...prev.sizeChart };
+      if (!exists && !nextChart[size]) {
+        nextChart[size] = DEFAULT_SIZE_CHART[size]
+          ? { ...DEFAULT_SIZE_CHART[size] }
+          : { shirtWidth: '', shirtLength: '', sleeve: '', pantsLength: '', weight: '' };
+      }
+      return { ...prev, sizes: updatedSizes, sizeChart: nextChart };
     });
   };
 
   const addCustomSize = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customSizeInput.trim()) return;
-    const val = customSizeInput.trim().toUpperCase();
+    const val = customSizeInput.trim();
     if (!newProduct.sizes.includes(val)) {
-      setNewProduct(prev => ({ ...prev, sizes: [...prev.sizes, val] }));
+      setNewProduct(prev => ({
+        ...prev,
+        sizes: [...prev.sizes, val],
+        sizeChart: {
+          ...prev.sizeChart,
+          [val]: prev.sizeChart[val] || DEFAULT_SIZE_CHART[val.toUpperCase()] || {
+            shirtWidth: '',
+            shirtLength: '',
+            sleeve: '',
+            pantsLength: '',
+            weight: '',
+          },
+        },
+      }));
     }
     setCustomSizeInput('');
   };
 
+  const updateSizeChartCell = (size: string, field: keyof SizeChartRow, value: string) => {
+    setNewProduct(prev => ({
+      ...prev,
+      sizeChart: {
+        ...prev.sizeChart,
+        [size]: {
+          ...(prev.sizeChart[size] || { shirtWidth: '', shirtLength: '', sleeve: '', pantsLength: '', weight: '' }),
+          [field]: value,
+        },
+      },
+    }));
+  };
+
+  const clearSizeChartValues = () => {
+    setNewProduct(prev => {
+      const cleared: Record<string, SizeChartRow> = {};
+      for (const s of prev.sizes) {
+        cleared[s] = { shirtWidth: '', shirtLength: '', sleeve: '', pantsLength: '', weight: '' };
+      }
+      return { ...prev, sizeChart: cleared };
+    });
+  };
+
   const handleOpenAddProduct = () => {
     setIsEditing(false);
+    const defaultSizes = ['M', 'L', 'XL', '2XL', '3XL', '4XL'];
     setNewProduct({
       id: '',
       nameAr: '',
@@ -309,12 +485,12 @@ export default function AdminDashboard() {
       featuresAr: 'خامة كتان فاخرة\nمناسب لكل الأوقات\nألوان أنيقة وعصرية',
       images: [],
       colors: [
-        { id: 'c-black', labelAr: 'أسود', hex: '#000000' }
+        { id: 'c-black', labelAr: 'أسود', hex: '#000000', images: [] }
       ],
-      sizes: ['M', 'L', 'XL', '2XL', '3XL', '4XL'],
+      sizes: defaultSizes,
       hasSizeChart: true,
       videoUrl: '',
-      sizeChart: undefined,
+      sizeChart: buildEditableSizeChart(defaultSizes),
     });
     setIsAddProductOpen(true);
   };
@@ -331,12 +507,18 @@ export default function AdminDashboard() {
         }
       });
     }
-    if (allImgs.length === 0 && Array.isArray(p.images)) {
-      allImgs = p.images;
+    if (Array.isArray(p.images)) {
+      p.images.forEach((img: string) => {
+        if (img && !allImgs.includes(img)) allImgs.push(img);
+      });
     }
     if (allImgs.length === 0 && p.image) {
       allImgs = [p.image];
     }
+
+    const loadedSizes: string[] = Array.isArray(p.sizes) && p.sizes.length > 0
+      ? p.sizes
+      : ['M', 'L', 'XL', '2XL', '3XL', '4XL'];
 
     setNewProduct({
       id: p.id || '',
@@ -352,15 +534,15 @@ export default function AdminDashboard() {
         ? p.colors.map((c: any, idx: number) => ({
             id: c.id || `c-${idx}`,
             labelAr: c.label?.ar || c.labelAr || 'لون',
-            hex: c.hex || '#000000'
+            hex: c.hex || '#000000',
+            images: Array.isArray(c.images) ? c.images.filter(Boolean) : [],
+            femaleImages: Array.isArray(c.femaleImages) ? c.femaleImages.filter(Boolean) : undefined,
           })) 
-        : [{ id: 'c-black', labelAr: 'أسود', hex: '#000000' }],
-      sizes: Array.isArray(p.sizes) && p.sizes.length > 0 
-        ? p.sizes 
-        : ['M', 'L', 'XL', '2XL', '3XL', '4XL'],
-      hasSizeChart: p.hasSizeChart !== false,
+        : [{ id: 'c-black', labelAr: 'أسود', hex: '#000000', images: allImgs }],
+      sizes: loadedSizes,
+      hasSizeChart: p.hasSizeChart !== false && (!!p.sizeChart || p.hasSizeChart === true),
       videoUrl: p.videoUrl || '',
-      sizeChart: p.sizeChart,
+      sizeChart: buildEditableSizeChart(loadedSizes, p.sizeChart),
     });
     setIsAddProductOpen(true);
   };
@@ -387,8 +569,32 @@ export default function AdminDashboard() {
       id: c.id || `color-${i}`,
       label: { ar: c.labelAr, en: c.labelAr },
       hex: c.hex,
-      images: newProduct.images
+      images: c.images && c.images.length > 0 ? c.images : newProduct.images,
+      ...(c.femaleImages && c.femaleImages.length > 0 ? { femaleImages: c.femaleImages } : {}),
     }));
+
+    const finalSizes = newProduct.sizes.length > 0 ? newProduct.sizes : ['M', 'L', 'XL', '2XL'];
+
+    let finalSizeChart: Record<string, any> | undefined = undefined;
+    if (newProduct.hasSizeChart) {
+      finalSizeChart = {};
+      for (const s of finalSizes) {
+        const row = newProduct.sizeChart?.[s] || DEFAULT_SIZE_CHART[s] || {
+          shirtWidth: '',
+          shirtLength: '',
+          sleeve: '',
+          pantsLength: '',
+          weight: '',
+        };
+        finalSizeChart[s] = {
+          ...(row.shirtWidth?.trim() ? { shirtWidth: row.shirtWidth.trim() } : {}),
+          ...(row.shirtLength?.trim() ? { shirtLength: row.shirtLength.trim() } : {}),
+          ...(row.sleeve?.trim() ? { sleeve: row.sleeve.trim() } : {}),
+          ...(row.pantsLength?.trim() ? { pantsLength: row.pantsLength.trim() } : {}),
+          ...(row.weight?.trim() ? { weight: row.weight.trim() } : {}),
+        };
+      }
+    }
 
     const productPayload = {
       id: slug,
@@ -400,20 +606,14 @@ export default function AdminDashboard() {
       shipping: Number(newProduct.shipping) || 50,
       videoUrl: newProduct.videoUrl.trim() || undefined,
       hasSizeChart: newProduct.hasSizeChart,
+      images: newProduct.images,
       features: {
         ar: featuresList.length > 0 ? featuresList : ['خامة عالية الجودة', 'تصميم عصري'],
         en: ['Premium Quality', 'Modern Design']
       },
       colors: finalColors,
-      sizes: newProduct.sizes.length > 0 ? newProduct.sizes : ['M', 'L', 'XL', '2XL'],
-      sizeChart: newProduct.hasSizeChart ? (newProduct.sizeChart || {
-        "M": { shirtWidth: 52, shirtLength: 68, pantsLength: 98, weight: "من 50 كيلو إلى 60 كيلو" },
-        "L": { shirtWidth: 54, shirtLength: 70, pantsLength: 99, weight: "من 60 كيلو إلى 70 كيلو" },
-        "XL": { shirtWidth: 56, shirtLength: 70, pantsLength: 100, weight: "من 70 كيلو إلى 80 كيلو" },
-        "2XL": { shirtWidth: 58, shirtLength: 72, pantsLength: 100, weight: "من 80 كيلو إلى 90 كيلو" },
-        "3XL": { shirtWidth: 60, shirtLength: 72, pantsLength: 102, weight: "من 90 كيلو إلى 100 كيلو" },
-        "4XL": { shirtWidth: 62, shirtLength: 75, pantsLength: 102, weight: "من 100 كيلو إلى 110 كيلو" },
-      }) : undefined
+      sizes: finalSizes,
+      sizeChart: finalSizeChart
     };
 
     try {
@@ -434,6 +634,7 @@ export default function AdminDashboard() {
         fetchProducts();
         setIsEditing(false);
         // Reset form
+        const resetSizes = ['M', 'L', 'XL', '2XL', '3XL', '4XL'];
         setNewProduct({
           id: '',
           nameAr: '',
@@ -443,12 +644,12 @@ export default function AdminDashboard() {
           featuresAr: 'خامة كتان فاخرة\nمناسب لكل الأوقات\nألوان أنيقة وعصرية',
           images: [],
           colors: [
-            { id: 'c-black', labelAr: 'أسود', hex: '#000000' }
+            { id: 'c-black', labelAr: 'أسود', hex: '#000000', images: [] }
           ],
-          sizes: ['M', 'L', 'XL', '2XL', '3XL', '4XL'],
+          sizes: resetSizes,
           hasSizeChart: true,
           videoUrl: '',
-          sizeChart: undefined,
+          sizeChart: buildEditableSizeChart(resetSizes),
         });
       } else {
         alert("فشل في حفظ المنتج: " + (data.error || "خطأ غير معروف"));
@@ -1008,33 +1209,89 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                {/* 3. Colors List */}
+                {/* 3. Colors List with Image Binding */}
                 <div className={styles.formGroupFull}>
-                  <label style={{ fontSize: '14px', fontWeight: 800 }}>ألوان المنتج</label>
+                  <label style={{ fontSize: '14px', fontWeight: 800 }}>
+                    ألوان المنتج وربط كل لون بصورته
+                  </label>
+                  <p style={{ fontSize: '12px', color: '#6c757d', margin: '0 0 8px' }}>
+                    💡 اضغط على الصورة أسفل كل لون لربطها به — وعندما يضغط العميل على اللون في الموقع ستظهر له صورته مباشرة!
+                  </p>
                   <div className={styles.colorsContainer}>
                     {newProduct.colors.map((color, colorIdx) => (
-                      <div key={color.id || colorIdx} className={styles.colorRow}>
-                        <input 
-                          type="color" 
-                          value={color.hex}
-                          onChange={(e) => updateColor(colorIdx, 'hex', e.target.value)}
-                          style={{ width: '40px', height: '36px', padding: '0', cursor: 'pointer', border: 'none', background: 'transparent' }}
-                        />
-                        <input 
-                          type="text" 
-                          placeholder="اسم اللون (مثال: أسود، بيج، أبيض)"
-                          value={color.labelAr}
-                          onChange={(e) => updateColor(colorIdx, 'labelAr', e.target.value)}
-                        />
-                        {newProduct.colors.length > 1 && (
-                          <button 
-                            type="button" 
-                            className={styles.removeColorBtn}
-                            onClick={() => removeColor(colorIdx)}
-                          >
-                            حذف اللون
-                          </button>
-                        )}
+                      <div key={color.id || colorIdx} className={styles.colorCard}>
+                        <div className={styles.colorRow}>
+                          <input 
+                            type="color" 
+                            value={color.hex}
+                            onChange={(e) => updateColor(colorIdx, 'hex', e.target.value)}
+                            style={{ width: '40px', height: '36px', padding: '0', cursor: 'pointer', border: 'none', background: 'transparent' }}
+                          />
+                          <input 
+                            type="text" 
+                            placeholder="اسم اللون (مثال: أسود، بيج، أبيض)"
+                            value={color.labelAr}
+                            onChange={(e) => updateColor(colorIdx, 'labelAr', e.target.value)}
+                          />
+                          {newProduct.colors.length > 1 && (
+                            <button 
+                              type="button" 
+                              className={styles.removeColorBtn}
+                              onClick={() => removeColor(colorIdx)}
+                            >
+                              حذف اللون
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Bind image(s) to this specific color */}
+                        <div className={styles.colorBindSection}>
+                          <div className={styles.colorBindHeader}>
+                            <span>
+                              🖼️ الصور المرتبطة بلون &quot;{color.labelAr || 'اللون'}&quot;
+                              {color.images.length > 0 ? ` (${color.images.length} محددة)` : ' (اضغط على صورة لاختيارها)'}
+                            </span>
+                            <label className={styles.colorUploadBtn}>
+                              <span>+ رفع صورة لهذا اللون</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                style={{ display: 'none' }}
+                                onChange={(e) => handleColorImageUpload(colorIdx, e)}
+                              />
+                            </label>
+                          </div>
+
+                          {newProduct.images.length === 0 ? (
+                            <div style={{ fontSize: '11px', color: '#868e96' }}>
+                              ارفع صور المنتج بالأعلى أو اضغط &quot;+ رفع صورة لهذا اللون&quot; لربط صورة مباشرة.
+                            </div>
+                          ) : (
+                            <div className={styles.colorImagePicker}>
+                              {newProduct.images.map((imgUrl, imgIdx) => {
+                                const selectedPos = color.images.indexOf(imgUrl);
+                                const isSelected = selectedPos >= 0;
+                                return (
+                                  <button
+                                    key={`${color.id}-img-${imgIdx}`}
+                                    type="button"
+                                    onClick={() => toggleColorImage(colorIdx, imgUrl)}
+                                    className={`${styles.colorImageOption} ${isSelected ? styles.colorImageOptionSelected : ''}`}
+                                    title={isSelected ? 'اضغط لإلغاء ربط الصورة بهذا اللون' : 'اضغط لربط الصورة بهذا اللون'}
+                                  >
+                                    <img src={imgUrl} alt="" />
+                                    {isSelected && (
+                                      <span className={styles.colorImageBadge}>
+                                        {selectedPos === 0 ? '✓ أساسية' : `✓ ${selectedPos + 1}`}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ))}
                     <button 
@@ -1064,12 +1321,26 @@ export default function AdminDashboard() {
                         </button>
                       );
                     })}
+                    {/* Show custom sizes so they can be seen & toggled off */}
+                    {newProduct.sizes
+                      .filter((s) => !sizePresets.includes(s))
+                      .map((customS) => (
+                        <button
+                          key={customS}
+                          type="button"
+                          className={`${styles.sizeChip} ${styles.sizeChipActive}`}
+                          onClick={() => toggleSize(customS)}
+                          title="اضغط لحذف المقاس"
+                        >
+                          ✓ {customS} ✕
+                        </button>
+                      ))}
                   </div>
                   {/* Custom size input */}
                   <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                     <input 
                       type="text" 
-                      placeholder="أو اكتب مقاس مخصص (مثال: Free Size أو 38)..."
+                      placeholder="أو اكتب مقاس مخصص (مثال: ون سايز أو Free Size أو 38)..."
                       value={customSizeInput}
                       onChange={(e) => setCustomSizeInput(e.target.value)}
                     />
@@ -1084,23 +1355,121 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                {/* 5. Size Chart Toggle */}
+                {/* 5. Size Chart Toggle & Live Editor */}
                 <div className={styles.formGroupFull}>
                   <label className={styles.toggleBox}>
                     <input 
                       type="checkbox" 
                       checked={newProduct.hasSizeChart}
-                      onChange={(e) => setNewProduct({ ...newProduct, hasSizeChart: e.target.checked })}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setNewProduct(prev => ({
+                          ...prev,
+                          hasSizeChart: checked,
+                          sizeChart: checked ? buildEditableSizeChart(prev.sizes, prev.sizeChart) : prev.sizeChart,
+                        }));
+                      }}
                     />
                     <div>
-                      <strong style={{ display: 'block', fontSize: '14px' }}>تفعيل جدول المقاسات والأوزان لهذا المنتج</strong>
+                      <strong style={{ display: 'block', fontSize: '14px' }}>تفعيل وتعديل جدول المقاسات والأوزان لهذا المنتج</strong>
                       <span style={{ fontSize: '12px', color: '#6c757d' }}>
                         {newProduct.hasSizeChart 
-                          ? '✓ مفعّل: سيظهر زر جدول المقاسات وصندوق الوزن المناسب تلقائياً في صفحة المنتج.' 
-                          : '✕ معطّل: لن يظهر زر جدول المقاسات (مناسب للمنتجات التي لا تحتاج جدول مقاسات كالساعات أو الإكسسوارات).'}
+                          ? '✓ مفعّل: يمكنك تعديل الأوزان والمقاسات لكل مقاس من الجدول بالأسفل.' 
+                          : '✕ معطّل: لن يظهر زر جدول المقاسات للعميل.'}
                       </span>
                     </div>
                   </label>
+
+                  {newProduct.hasSizeChart && newProduct.sizes.length > 0 && (
+                    <div className={styles.sizeChartEditor}>
+                      <div className={styles.sizeChartEditorHeader}>
+                        <span style={{ fontSize: '13px', fontWeight: 800, color: '#212529' }}>
+                          📏 تعديل جدول المقاسات (اترك أي خانة غير مطلوبة فارغة ولن تظهر للعميل)
+                        </span>
+                        <button
+                          type="button"
+                          className={styles.secondaryBtn}
+                          onClick={clearSizeChartValues}
+                          style={{ fontSize: '11px', padding: '4px 10px' }}
+                        >
+                          🧹 مسح كل القيم
+                        </button>
+                      </div>
+
+                      <div className={styles.sizeChartTableWrap}>
+                        <table className={styles.sizeChartTable}>
+                          <thead>
+                            <tr>
+                              <th>المقاس</th>
+                              <th style={{ minWidth: '150px' }}>الوزن المناسب</th>
+                              <th>العرض (سم)</th>
+                              <th>الطول (سم)</th>
+                              <th>طول الكم (سم)</th>
+                              <th>طول البنطلون (سم)</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {newProduct.sizes.map((size) => {
+                              const row = newProduct.sizeChart?.[size] || {
+                                shirtWidth: '',
+                                shirtLength: '',
+                                sleeve: '',
+                                pantsLength: '',
+                                weight: '',
+                              };
+                              return (
+                                <tr key={size}>
+                                  <td>
+                                    <span className={styles.sizeChartSizeTag}>{size}</span>
+                                  </td>
+                                  <td>
+                                    <input
+                                      type="text"
+                                      placeholder="مثال: من 60 لـ 75 كيلو"
+                                      value={row.weight}
+                                      onChange={(e) => updateSizeChartCell(size, 'weight', e.target.value)}
+                                    />
+                                  </td>
+                                  <td>
+                                    <input
+                                      type="text"
+                                      placeholder="54"
+                                      value={row.shirtWidth}
+                                      onChange={(e) => updateSizeChartCell(size, 'shirtWidth', e.target.value)}
+                                    />
+                                  </td>
+                                  <td>
+                                    <input
+                                      type="text"
+                                      placeholder="70"
+                                      value={row.shirtLength}
+                                      onChange={(e) => updateSizeChartCell(size, 'shirtLength', e.target.value)}
+                                    />
+                                  </td>
+                                  <td>
+                                    <input
+                                      type="text"
+                                      placeholder="اختياري"
+                                      value={row.sleeve || ''}
+                                      onChange={(e) => updateSizeChartCell(size, 'sleeve', e.target.value)}
+                                    />
+                                  </td>
+                                  <td>
+                                    <input
+                                      type="text"
+                                      placeholder="اختياري"
+                                      value={row.pantsLength}
+                                      onChange={(e) => updateSizeChartCell(size, 'pantsLength', e.target.value)}
+                                    />
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 6. Video Support */}

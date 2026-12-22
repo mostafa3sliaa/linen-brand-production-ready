@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import styles from './Navbar.module.css';
 
 export default function Navbar({ lang, dict }: any) {
@@ -14,7 +15,9 @@ export default function Navbar({ lang, dict }: any) {
   return (
     <nav className={`${styles.navbar} ${scrolled ? styles.scrolled : ''}`}>
       <div className={styles.container}>
-        <div className={styles.logo}>MITSH</div>
+        <Link href={`/${lang || 'ar'}`} className={styles.logo} style={{ textDecoration: 'none' }}>
+          MITSH
+        </Link>
       </div>
     </nav>
   );
