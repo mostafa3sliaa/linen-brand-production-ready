@@ -36,13 +36,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const name = isAr ? product.name.ar : product.name.en;
   const mainImage = product.colors?.[0]?.images?.[0] || 'https://mitsh.vercel.app/images/hero-main.jpg';
+  const pageUrl = `https://mitsh.vercel.app/${lang}/p/${id}`;
 
   return {
     title: `${name} | Mitsh`,
     description: isAr ? `اطلب الآن ${name} بأفضل جودة وسعر حصري من متجر ميتش.` : `Order ${name} now with premium quality from Mitsh.`,
+    alternates: {
+      canonical: pageUrl,
+    },
     openGraph: {
       title: `${name} | Mitsh`,
       description: isAr ? `اطلب الآن ${name} بأفضل جودة وسعر حصري من متجر ميتش.` : `Order ${name} now with premium quality from Mitsh.`,
+      url: pageUrl,
       images: [{ url: mainImage }],
     },
   };

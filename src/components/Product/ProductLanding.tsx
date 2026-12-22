@@ -53,6 +53,38 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
     if (PRODUCT?.colors?.[0]) setActiveColor(PRODUCT.colors[0]);
     if (PRODUCT?.sizes?.[0]) setActiveSize(PRODUCT.sizes[0]);
   }, [PRODUCT?.id]);
+
+  // Pixel Event: ViewContent whenever a product page loads or changes
+  useEffect(() => {
+    if (!PRODUCT?.id || typeof window === 'undefined') return;
+    const prodId = String(PRODUCT.id);
+    const prodName = getSafeText(PRODUCT?.name, isAr, 'Product');
+    const prodPrice = Number(PRODUCT?.price) || 0;
+
+    if (window.fbq) {
+      window.fbq('track', 'ViewContent', {
+        content_ids: [prodId],
+        content_type: 'product',
+        content_name: prodName,
+        value: prodPrice,
+        currency: 'EGP',
+      });
+    }
+    if (window.ttq) {
+      window.ttq.track('ViewContent', {
+        contents: [
+          {
+            content_id: prodId,
+            content_type: 'product',
+            content_name: prodName,
+            price: prodPrice,
+          },
+        ],
+        value: prodPrice,
+        currency: 'EGP',
+      });
+    }
+  }, [PRODUCT?.id, PRODUCT?.price, PRODUCT?.name, isAr]);
   
   // Modals / Drawers state
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -133,8 +165,34 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
 
     // Pixel Event: AddToCart
     if (typeof window !== 'undefined') {
-      if (window.fbq) window.fbq('track', 'AddToCart', { value: PRODUCT.price, currency: 'EGP' });
-      if (window.ttq) window.ttq.track('AddToCart', { value: PRODUCT.price, currency: 'EGP' });
+      const prodId = String(PRODUCT?.id || 'product');
+      const prodName = getSafeText(PRODUCT?.name, isAr, 'Product');
+      const prodPrice = Number(PRODUCT?.price) || 0;
+
+      if (window.fbq) {
+        window.fbq('track', 'AddToCart', {
+          content_ids: [prodId],
+          content_type: 'product',
+          content_name: prodName,
+          value: prodPrice,
+          currency: 'EGP',
+        });
+      }
+      if (window.ttq) {
+        window.ttq.track('AddToCart', {
+          contents: [
+            {
+              content_id: prodId,
+              content_type: 'product',
+              content_name: prodName,
+              quantity: 1,
+              price: prodPrice,
+            },
+          ],
+          value: prodPrice,
+          currency: 'EGP',
+        });
+      }
     }
     
     // Auto-scroll back up slightly for mobile if they clicked from sticky
@@ -163,8 +221,33 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
     }, 300);
 
     if (typeof window !== 'undefined') {
-      if (window.fbq) window.fbq('track', 'InitiateCheckout', { value: cartTotal, currency: 'EGP' });
-      if (window.ttq) window.ttq.track('InitiateCheckout', { value: cartTotal, currency: 'EGP' });
+      const prodId = String(PRODUCT?.id || 'product');
+      const prodName = getSafeText(PRODUCT?.name, isAr, 'Product');
+      const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0) || 1;
+
+      if (window.fbq) {
+        window.fbq('track', 'InitiateCheckout', {
+          content_ids: [prodId],
+          content_type: 'product',
+          content_name: prodName,
+          num_items: totalQty,
+          value: cartTotal,
+          currency: 'EGP',
+        });
+      }
+      if (window.ttq) {
+        window.ttq.track('InitiateCheckout', {
+          contents: cart.map(item => ({
+            content_id: prodId,
+            content_type: 'product',
+            content_name: item.productName || prodName,
+            quantity: Number(item.quantity) || 1,
+            price: Number(item.price) || Number(PRODUCT?.price) || 0,
+          })),
+          value: cartTotal,
+          currency: 'EGP',
+        });
+      }
     }
   };
 
@@ -218,10 +301,39 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
         setReviewMode(false);
         setSubmitted(true);
         
-        // Pixel Event: Purchase
+        // Pixel Event: Purchase / CompletePayment
         if (typeof window !== 'undefined') {
-          if (window.fbq) window.fbq('track', 'Purchase', { value: cartTotal, currency: 'EGP' });
-          if (window.ttq) window.ttq.track('CompletePayment', { value: cartTotal, currency: 'EGP' });
+          const prodId = String(PRODUCT?.id || 'product');
+          const prodName = getSafeText(PRODUCT?.name, isAr, 'Product');
+          const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0) || 1;
+
+          if (window.fbq) {
+            window.fbq('track', 'Purchase', {
+              content_ids: [prodId],
+              content_type: 'product',
+              content_name: prodName,
+              num_items: totalQty,
+              value: cartTotal,
+              currency: 'EGP',
+            });
+          }
+          if (window.ttq) {
+            if (cleanPhone && typeof window.ttq.identify === 'function') {
+              const e164 = cleanPhone.startsWith('0') ? `+2${cleanPhone}` : `+${cleanPhone}`;
+              window.ttq.identify({ phone_number: e164 });
+            }
+            window.ttq.track('CompletePayment', {
+              contents: cart.map(item => ({
+                content_id: prodId,
+                content_type: 'product',
+                content_name: item.productName || prodName,
+                quantity: Number(item.quantity) || 1,
+                price: Number(item.price) || Number(PRODUCT?.price) || 0,
+              })),
+              value: cartTotal,
+              currency: 'EGP',
+            });
+          }
         }
         
         setCart([]); // Empty the cart

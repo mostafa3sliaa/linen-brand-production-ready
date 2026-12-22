@@ -39,10 +39,20 @@ export async function POST(req: Request) {
       return trimmed;
     };
 
+    const cleanTikTokId = (val: string) => {
+      if (!val) return '';
+      const trimmed = val.trim();
+      const loadMatch = trimmed.match(/ttq\.load\(\s*['"]([A-Za-z0-9_-]{10,30})['"]\s*\)/);
+      if (loadMatch) return loadMatch[1];
+      const sdkMatch = trimmed.match(/sdkid=([A-Za-z0-9_-]{10,30})/);
+      if (sdkMatch) return sdkMatch[1];
+      return trimmed.replace(/[^A-Za-z0-9_-]/g, '');
+    };
+
     const sanitizedSettings = {
       ...settings,
       fbPixelId: cleanId(settings.fbPixelId || ''),
-      tiktokPixelId: (settings.tiktokPixelId || '').trim(),
+      tiktokPixelId: cleanTikTokId(settings.tiktokPixelId || ''),
       snapPixelId: (settings.snapPixelId || '').trim(),
     };
 
