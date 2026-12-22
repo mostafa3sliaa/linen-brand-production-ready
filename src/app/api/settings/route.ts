@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getStoreConfig, saveStoreConfig } from '@/lib/googleSheets';
 
 export const dynamic = 'force-dynamic';
@@ -29,11 +30,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid settings payload" }, { status: 400 });
     }
 
-    // Helper to extract clean ID if user pasted full URL or snippet
     const cleanId = (val: string) => {
       if (!val) return '';
       const trimmed = val.trim();
-      // If it contains digits like 1726555298615011
       const match = trimmed.match(/\b\d{10,20}\b/);
       if (match) return match[0];
       return trimmed;
@@ -53,10 +52,13 @@ export async function POST(req: Request) {
       ...settings,
       fbPixelId: cleanId(settings.fbPixelId || ''),
       tiktokPixelId: cleanTikTokId(settings.tiktokPixelId || ''),
-      snapPixelId: (settings.snapPixelId || '').trim(),
+      snapPixelId: (settings.snapPixelId || '').trim().replace(/[^a-zA-Z0-9_-]/g, ''),
     };
 
     const success = await saveStoreConfig({ settings: sanitizedSettings });
+    if (success) {
+      revalidatePath('/', 'layout');
+    }
     return NextResponse.json({ success, settings: sanitizedSettings });
   } catch (error) {
     console.error("Error saving settings:", error);

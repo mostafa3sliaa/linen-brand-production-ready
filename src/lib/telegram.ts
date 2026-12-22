@@ -41,6 +41,7 @@ ${itemsString}
           chat_id: chatId,
           text: text,
         }),
+        signal: AbortSignal.timeout(5000),
       })
     ));
     return true;

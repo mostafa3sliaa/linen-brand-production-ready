@@ -25,6 +25,7 @@ export async function POST(req: Request) {
       const cdnRes = await fetch('https://catbox.moe/user/api.php', {
         method: 'POST',
         body: uploadForm,
+        signal: AbortSignal.timeout(8000),
       });
 
       if (cdnRes.ok) {
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
       const secondaryRes = await fetch('https://freeimage.host/api/1/upload', {
         method: 'POST',
         body: secondaryForm,
+        signal: AbortSignal.timeout(8000),
       });
 
       if (secondaryRes.ok) {

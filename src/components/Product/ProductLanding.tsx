@@ -51,11 +51,6 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   const [colorTrigger, setColorTrigger] = useState(0);
   const [activeSize, setActiveSize] = useState(defaultSize);
 
-  useEffect(() => {
-    if (PRODUCT?.colors?.[0]) setActiveColor(PRODUCT.colors[0]);
-    if (PRODUCT?.sizes?.[0]) setActiveSize(PRODUCT.sizes[0]);
-  }, [PRODUCT?.id]);
-
   // Pixel Event: ViewContent whenever a product page loads or changes
   useEffect(() => {
     if (!PRODUCT?.id || typeof window === 'undefined') return;
@@ -141,16 +136,17 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
 
   const addToCart = (color = activeColor, size = activeSize) => {
     if (!color || !size) return;
-    const existingItem = cart.find(item => item.id === `${color.id}-${size}-${gender}`);
+    const itemKey = `${PRODUCT.id || 'p'}-${color.id}-${size}-${gender}`;
+    const existingItem = cart.find(item => item.id === itemKey);
     
     if (existingItem) {
-      updateQuantity(existingItem.id, existingItem.quantity + 1);
+      updateQuantity(existingItem.id, 1);
     } else {
       const itemImage = gender === 'women' && color.femaleImages ? color.femaleImages[0] : (color.images?.[0] || '/images/black-suit.jpg');
       const itemProductName = getSafeText(PRODUCT?.name, isAr, 'منتج');
       const itemColorLabel = getSafeText(color?.label, isAr, 'افتراضي');
       const newItem = {
-        id: `${color.id}-${size}-${gender}`,
+        id: itemKey,
         productName: itemProductName,
         colorId: color.id,
         colorLabel: itemColorLabel,

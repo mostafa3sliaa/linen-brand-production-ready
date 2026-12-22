@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import styles from './MiniCartDrawer.module.css';
 
 type CartItem = {
@@ -43,23 +42,20 @@ export default function MiniCartDrawer({
   const [selectedColor, setSelectedColor] = useState<any>(null);
   const [selectedSize, setSelectedSize] = useState<string>('');
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    const timer = setTimeout(() => {
-      if (colors && colors.length > 0 && !selectedColor) setSelectedColor(colors[0]);
-      if (sizes && sizes.length > 0 && !selectedSize) setSelectedSize(sizes[0]);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [colors, sizes]);
+  const effectiveColor = selectedColor || colors?.[0] || null;
+  const effectiveSize = selectedSize || sizes?.[0] || '';
 
   // Prevent body scroll when open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      setTimeout(() => setShowQuickAdd(false), 0); // Reset on open
-    } else {
-      document.body.style.overflow = 'unset';
+      const resetTimer = setTimeout(() => setShowQuickAdd(false), 0);
+      return () => {
+        clearTimeout(resetTimer);
+        document.body.style.overflow = 'unset';
+      };
     }
+    document.body.style.overflow = 'unset';
     return () => { document.body.style.overflow = 'unset'; };
   }, [isOpen]);
 
@@ -70,8 +66,8 @@ export default function MiniCartDrawer({
   if (!isOpen && cart.length === 0) return null; // Fully unmount if empty and closed to save DOM
 
   const handleQuickAdd = () => {
-    if (onAdd && selectedColor && selectedSize) {
-      onAdd(selectedColor, selectedSize);
+    if (onAdd && effectiveColor && effectiveSize) {
+      onAdd(effectiveColor, effectiveSize);
       setShowQuickAdd(false);
     }
   };
@@ -135,7 +131,7 @@ export default function MiniCartDrawer({
                 {colors.map(c => (
                   <button 
                     key={c.id} 
-                    className={`${styles.qaColorBtn} ${selectedColor?.id === c.id ? styles.qaColorActive : ''}`}
+                    className={`${styles.qaColorBtn} ${effectiveColor?.id === c.id ? styles.qaColorActive : ''}`}
                     onClick={() => setSelectedColor(c)}
                   >
                     <span style={{ backgroundColor: c.hex }}></span>
@@ -146,7 +142,7 @@ export default function MiniCartDrawer({
                 {sizes.map(s => (
                   <button 
                     key={s} 
-                    className={`${styles.qaSizeBtn} ${selectedSize === s ? styles.qaSizeActive : ''}`}
+                    className={`${styles.qaSizeBtn} ${effectiveSize === s ? styles.qaSizeActive : ''}`}
                     onClick={() => setSelectedSize(s)}
                   >
                     {s}

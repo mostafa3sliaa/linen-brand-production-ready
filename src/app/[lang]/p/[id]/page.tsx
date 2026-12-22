@@ -65,7 +65,7 @@ export default async function DynamicProductPage({ params }: Props) {
     <>
       <Navbar lang={lang} dict={{}} />
       <main>
-        <ProductLanding lang={lang} initialProduct={product} />
+        <ProductLanding key={product.id} lang={lang} initialProduct={product} />
       </main>
     </>
   );

@@ -83,6 +83,10 @@ export default async function RootLayout({
   return (
     <html lang={lang} dir={isRtl ? 'rtl' : 'ltr'}>
       <head>
+        <link rel="preconnect" href="https://iili.io" />
+        <link rel="preconnect" href="https://files.catbox.moe" />
+        <link rel="preconnect" href="https://connect.facebook.net" />
+        <link rel="preconnect" href="https://analytics.tiktok.com" />
         {/* Facebook / Meta Pixel Base Code */}
         {fbPixelId && (
           <script

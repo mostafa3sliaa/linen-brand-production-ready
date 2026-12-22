@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getStoreConfig, saveStoreConfig } from '@/lib/googleSheets';
 
 export const dynamic = 'force-dynamic';
@@ -23,12 +24,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing required product fields" }, { status: 400 });
     }
 
-    const config = await getStoreConfig();
+    // Bypass cache before mutating so concurrent admin saves never overwrite each other
+    const config = await getStoreConfig({ bypassCache: true });
     const existingProducts = config.products || [];
 
-    // Check if updating existing or adding new
     const existingIndex = existingProducts.findIndex((p: any) => p.id === product.id);
-    let updatedProducts = [...existingProducts];
+    const updatedProducts = [...existingProducts];
 
     if (existingIndex >= 0) {
       updatedProducts[existingIndex] = { ...updatedProducts[existingIndex], ...product };
@@ -40,6 +41,8 @@ export async function POST(req: Request) {
     if (!success) {
       return NextResponse.json({ error: "تعذر الحفظ في قاعدة البيانات، يرجى المحاولة مرة أخرى" }, { status: 500 });
     }
+
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true, products: updatedProducts });
   } catch (error) {
     console.error("Error saving product:", error);
@@ -56,18 +59,21 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Product id is required" }, { status: 400 });
     }
 
-    const config = await getStoreConfig();
+    const config = await getStoreConfig({ bypassCache: true });
     const existingProducts = config.products || [];
 
-    // Don't allow deleting if only 1 product left
     if (existingProducts.length <= 1) {
-      return NextResponse.json({ error: "لا يمكن حذف المنتج الأساسي الوحيد المتبقي" }, { status: 400 });
+      return NextResponse.json({ error: "لا يمكن حذف آخر منتج في المتجر" }, { status: 400 });
     }
 
     const updatedProducts = existingProducts.filter((p: any) => p.id !== id);
     const success = await saveStoreConfig({ products: updatedProducts });
+    if (!success) {
+      return NextResponse.json({ error: "تعذر الحفظ في قاعدة البيانات" }, { status: 500 });
+    }
 
-    return NextResponse.json({ success, products: updatedProducts });
+    revalidatePath('/', 'layout');
+    return NextResponse.json({ success: true, products: updatedProducts });
   } catch (error) {
     console.error("Error deleting product:", error);
     return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });

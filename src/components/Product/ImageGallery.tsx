@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, MouseEvent, TouchEvent, useEffect, useMemo } from 'react';
+import { useState, useRef, MouseEvent, TouchEvent, useEffect, useMemo, useCallback } from 'react';
 import Image from 'next/image';
 import styles from './ImageGallery.module.css';
 
@@ -71,13 +71,13 @@ export default function ImageGallery({
       }
     };
 
-    // Keep general uploaded images in their original order when gender is men (or no femaleImages)
-    const hasFemale = gender === 'women' && colors.some((c) => Array.isArray(c.femaleImages) && c.femaleImages.length > 0);
+    const hasFemale =
+      gender === 'women' &&
+      colors.some((c) => Array.isArray(c.femaleImages) && c.femaleImages.length > 0);
     if (!hasFemale && Array.isArray(productImages) && productImages.length > 0) {
       productImages.forEach(pushUnique);
     }
 
-    // Add all color images (ensures every bound image & women's images are always included)
     for (const c of colors) {
       getColorImgs(c).forEach(pushUnique);
     }
@@ -107,58 +107,61 @@ export default function ImageGallery({
     });
   }, [colors, productImages, gender, isAr, activeColor?.label?.ar, activeColor?.label?.en]);
 
-  // Helper to resolve the exact bound image index for the currently selected color
-  const findIndexForColor = (color?: Color): number => {
-    if (!color) return 0;
+  // Derived index for the currently selected color (zero useEffect, zero cascading re-renders)
+  const colorBoundIndex = useMemo(() => {
+    if (!activeColor) return 0;
     const targetSrc =
-      gender === 'women' && Array.isArray(color.femaleImages) && color.femaleImages.length > 0
-        ? color.femaleImages[0]
-        : color.images?.[0];
+      gender === 'women' && Array.isArray(activeColor.femaleImages) && activeColor.femaleImages.length > 0
+        ? activeColor.femaleImages[0]
+        : activeColor.images?.[0];
 
     if (targetSrc) {
       const exactIdx = galleryImages.findIndex((item) => item.src === targetSrc);
       if (exactIdx >= 0) return exactIdx;
     }
-    const ownerIdx = galleryImages.findIndex((item) => item.color?.id === color.id);
+    const ownerIdx = galleryImages.findIndex((item) => item.color?.id === activeColor.id);
     return ownerIdx >= 0 ? ownerIdx : 0;
-  };
+  }, [activeColor, gender, galleryImages]);
 
-  const [activeIndex, setActiveIndex] = useState<number>(() => findIndexForColor(activeColor));
+  // Whenever activeColorId, colorTrigger, or gender changes, syncKey changes and resets manual override instantaneously
+  const syncKey = `${activeColorId}-${colorTrigger}-${gender}`;
+  const [manualSelection, setManualSelection] = useState<{ key: string; index: number } | null>(null);
 
-  // Immediately jump to the active color's bound image whenever color or gender changes (or same color clicked again)
-  useEffect(() => {
-    const idx = findIndexForColor(activeColor);
-    setActiveIndex(idx);
-  }, [activeColorId, colorTrigger, gender, galleryImages]);
+  const rawActiveIndex =
+    manualSelection && manualSelection.key === syncKey ? manualSelection.index : colorBoundIndex;
+  const safeActiveIndex = Math.max(0, Math.min(galleryImages.length - 1, rawActiveIndex));
 
-  const goToIndex = (index: number, syncColor = true) => {
-    const total = galleryImages.length;
-    if (total === 0) return;
-    const safeIdx = ((index % total) + total) % total;
-    setActiveIndex(safeIdx);
+  const goToIndex = useCallback(
+    (index: number, syncColor = true) => {
+      const total = galleryImages.length;
+      if (total === 0) return;
+      const safeIdx = ((index % total) + total) % total;
+      setManualSelection({ key: syncKey, index: safeIdx });
 
-    if (syncColor) {
-      const item = galleryImages[safeIdx];
-      if (item?.color && item.isExclusiveToColor && item.color.id !== activeColorId) {
-        onColorChange(item.color);
+      if (syncColor) {
+        const item = galleryImages[safeIdx];
+        if (item?.color && item.isExclusiveToColor && item.color.id !== activeColorId) {
+          onColorChange(item.color);
+        }
       }
-    }
-  };
+    },
+    [galleryImages, syncKey, activeColorId, onColorChange]
+  );
 
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') {
-        goToIndex(isAr ? activeIndex - 1 : activeIndex + 1);
+        goToIndex(isAr ? safeActiveIndex - 1 : safeActiveIndex + 1);
       } else if (e.key === 'ArrowLeft') {
-        goToIndex(isAr ? activeIndex + 1 : activeIndex - 1);
+        goToIndex(isAr ? safeActiveIndex + 1 : safeActiveIndex - 1);
       } else if (e.key === 'Escape' && isFullscreen) {
         setIsFullscreen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [galleryImages, activeIndex, isFullscreen, isAr]);
+  }, [goToIndex, safeActiveIndex, isFullscreen, isAr]);
 
   // Mobile Touch Swipe
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
@@ -171,9 +174,9 @@ export default function ImageGallery({
     touchStartXRef.current = null;
     if (Math.abs(diffX) > 40) {
       if (diffX < 0) {
-        goToIndex(isAr ? activeIndex - 1 : activeIndex + 1);
+        goToIndex(isAr ? safeActiveIndex - 1 : safeActiveIndex + 1);
       } else {
-        goToIndex(isAr ? activeIndex + 1 : activeIndex - 1);
+        goToIndex(isAr ? safeActiveIndex + 1 : safeActiveIndex - 1);
       }
     }
   };
@@ -199,7 +202,6 @@ export default function ImageGallery({
     });
   };
 
-  const safeActiveIndex = Math.max(0, Math.min(galleryImages.length - 1, activeIndex));
   const currentItem = galleryImages[safeActiveIndex] || galleryImages[0];
 
   return (
@@ -219,27 +221,17 @@ export default function ImageGallery({
       >
         {currentItem && (
           <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-            {currentItem.src?.startsWith('data:') || currentItem.src?.startsWith('blob:') ? (
-              <img
-                key={currentItem.src}
-                src={currentItem.src}
-                alt={currentItem.label}
-                className={`${styles.mainImage} ${isZooming ? styles.zoomed : ''}`}
-                style={{ width: '100%', height: '100%', objectFit: 'contain', ...(isZooming ? zoomStyle : {}) }}
-              />
-            ) : (
-              <Image
-                key={currentItem.src}
-                src={currentItem.src || '/images/black-suit.jpg'}
-                alt={currentItem.label}
-                fill
-                unoptimized
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className={`${styles.mainImage} ${isZooming ? styles.zoomed : ''}`}
-                style={{ objectFit: 'contain', ...(isZooming ? zoomStyle : {}) }}
-                priority
-              />
-            )}
+            <Image
+              key={currentItem.src}
+              src={currentItem.src || '/images/black-suit.jpg'}
+              alt={currentItem.label}
+              fill
+              unoptimized
+              sizes="(max-width: 768px) 100vw, 50vw"
+              className={`${styles.mainImage} ${isZooming ? styles.zoomed : ''}`}
+              style={{ objectFit: 'contain', ...(isZooming ? zoomStyle : {}) }}
+              priority
+            />
           </div>
         )}
 
@@ -283,11 +275,14 @@ export default function ImageGallery({
               className={`${styles.thumbnailBtn} ${safeActiveIndex === idx ? styles.activeThumb : ''}`}
               aria-label={item.label}
             >
-              {item.src?.startsWith('data:') || item.src?.startsWith('blob:') ? (
-                <img src={item.src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <Image src={item.src || '/images/black-suit.jpg'} alt="" fill unoptimized sizes="80px" style={{ objectFit: 'cover' }} />
-              )}
+              <Image
+                src={item.src || '/images/black-suit.jpg'}
+                alt=""
+                fill
+                unoptimized
+                sizes="80px"
+                style={{ objectFit: 'cover' }}
+              />
             </button>
           ))}
         </div>
