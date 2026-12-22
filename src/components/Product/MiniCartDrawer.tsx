@@ -97,7 +97,14 @@ export default function MiniCartDrawer({
           ) : (
             cart.map(item => (
               <div key={item.id} className={styles.item}>
-                <Image src={item.colorImage} alt={item.colorLabel} width={80} height={100} className={styles.itemImg} style={{ objectFit: 'cover' }} />
+                <img
+                  src={item.colorImage || '/images/black-suit.jpg'}
+                  alt={item.colorLabel}
+                  width={80}
+                  height={100}
+                  className={styles.itemImg}
+                  style={{ width: '80px', height: '100px', objectFit: 'contain', backgroundColor: '#f8f9fa', borderRadius: '8px', border: '1px solid #ece7df', flexShrink: 0 }}
+                />
                 
                 <div className={styles.itemDetails}>
                   <div className={styles.itemTitleRow}>
