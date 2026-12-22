@@ -3,6 +3,10 @@
   Inspired by minimal luxury fashion brands (COS, Zara)
 */
 :root {
+  /* Fonts */
+  --font-cairo: 'Cairo', system-ui, -apple-system, sans-serif;
+  --font-outfit: 'Outfit', system-ui, -apple-system, sans-serif;
+
   /* Colors */
   --color-black: #050505;
   --color-white: #FFFFFF;

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Cairo, Outfit } from 'next/font/google'
 import '@/styles/design-tokens.css'
 import '../globals.css'
 import PixelScripts from '@/components/PixelScripts'
@@ -7,9 +6,6 @@ import { getStoreConfig } from '@/lib/googleSheets'
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-const cairo = Cairo({ subsets: ['arabic', 'latin'], weight: ['300', '400', '500', '700'], variable: '--font-cairo' })
-const outfit = Outfit({ subsets: ['latin'], weight: ['300', '400', '500', '700'], variable: '--font-outfit' })
 
 export const metadata: Metadata = {
   title: 'Mitsh | طقم كتان بريميوم',
@@ -83,6 +79,12 @@ export default async function RootLayout({
   return (
     <html lang={lang} dir={isRtl ? 'rtl' : 'ltr'}>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
         <link rel="preconnect" href="https://iili.io" />
         <link rel="preconnect" href="https://files.catbox.moe" />
         <link rel="preconnect" href="https://connect.facebook.net" />
@@ -143,7 +145,7 @@ export default async function RootLayout({
           />
         )}
       </head>
-      <body className={`${cairo.variable} ${outfit.variable} ${isRtl ? cairo.className : outfit.className}`}>
+      <body>
         {fbPixelId && (
           <noscript>
             <img
