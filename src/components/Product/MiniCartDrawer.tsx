@@ -42,8 +42,9 @@ export default function MiniCartDrawer({
   const [selectedColor, setSelectedColor] = useState<any>(null);
   const [selectedSize, setSelectedSize] = useState<string>('');
 
+  const hasSizes = Array.isArray(sizes) && sizes.length > 0;
   const effectiveColor = selectedColor || colors?.[0] || null;
-  const effectiveSize = selectedSize || sizes?.[0] || '';
+  const effectiveSize = hasSizes ? (selectedSize || sizes[0] || '') : '';
 
   // Prevent body scroll when open
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function MiniCartDrawer({
   if (!isOpen && cart.length === 0) return null; // Fully unmount if empty and closed to save DOM
 
   const handleQuickAdd = () => {
-    if (onAdd && effectiveColor && effectiveSize) {
+    if (onAdd && effectiveColor && (!hasSizes || effectiveSize)) {
       onAdd(effectiveColor, effectiveSize);
       setShowQuickAdd(false);
     }
@@ -104,7 +105,7 @@ export default function MiniCartDrawer({
                 
                 <div className={styles.itemDetails}>
                   <div className={styles.itemTitleRow}>
-                    <h4>{item.colorLabel} - {item.size}</h4>
+                    <h4>{item.colorLabel}{item.size ? ` - ${item.size}` : ''}</h4>
                     <button onClick={() => removeItem(item.id)} className={styles.removeBtn} aria-label="Remove">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
                     </button>
@@ -124,9 +125,9 @@ export default function MiniCartDrawer({
             ))
           )}
 
-          {showQuickAdd && colors && sizes && (
+          {showQuickAdd && colors && colors.length > 0 && (
             <div className={styles.quickAddSection}>
-              <h4>{isAr ? 'اختر اللون والمقاس الجديد' : 'Select new color and size'}</h4>
+              <h4>{isAr ? (hasSizes ? 'اختر اللون والمقاس الجديد' : 'اختر اللون الجديد') : (hasSizes ? 'Select new color and size' : 'Select new color')}</h4>
               <div className={styles.qaColors}>
                 {colors.map(c => (
                   <button 
@@ -138,17 +139,19 @@ export default function MiniCartDrawer({
                   </button>
                 ))}
               </div>
-              <div className={styles.qaSizes}>
-                {sizes.map(s => (
-                  <button 
-                    key={s} 
-                    className={`${styles.qaSizeBtn} ${effectiveSize === s ? styles.qaSizeActive : ''}`}
-                    onClick={() => setSelectedSize(s)}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+              {hasSizes && (
+                <div className={styles.qaSizes}>
+                  {sizes.map(s => (
+                    <button 
+                      key={s} 
+                      className={`${styles.qaSizeBtn} ${effectiveSize === s ? styles.qaSizeActive : ''}`}
+                      onClick={() => setSelectedSize(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button className={styles.qaConfirmBtn} onClick={handleQuickAdd}>
                 {isAr ? 'إضافة للسلة' : 'Add to Cart'}
               </button>

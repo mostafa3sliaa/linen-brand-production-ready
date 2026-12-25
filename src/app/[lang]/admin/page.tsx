@@ -633,9 +633,7 @@ export default function AdminDashboard() {
       allImgs = [p.image];
     }
 
-    const loadedSizes: string[] = Array.isArray(p.sizes) && p.sizes.length > 0
-      ? p.sizes
-      : ['M', 'L', 'XL', '2XL', '3XL', '4XL'];
+    const loadedSizes: string[] = Array.isArray(p.sizes) ? p.sizes : [];
 
     setNewProduct({
       id: p.id || '',
@@ -695,10 +693,10 @@ export default function AdminDashboard() {
       ...(c.femaleImages && c.femaleImages.length > 0 ? { femaleImages: c.femaleImages } : {}),
     }));
 
-    const finalSizes = newProduct.sizes.length > 0 ? newProduct.sizes : ['M', 'L', 'XL', '2XL'];
+    const finalSizes = Array.isArray(newProduct.sizes) ? newProduct.sizes : [];
 
     let finalSizeChart: Record<string, any> | undefined = undefined;
-    if (newProduct.hasSizeChart) {
+    if (newProduct.hasSizeChart && finalSizes.length > 0) {
       finalSizeChart = {};
       for (const s of finalSizes) {
         const row = newProduct.sizeChart?.[s] || DEFAULT_SIZE_CHART[s] || {
@@ -727,7 +725,7 @@ export default function AdminDashboard() {
       price: Number(newProduct.price) || 650,
       shipping: Number(newProduct.shipping) || 50,
       videoUrl: newProduct.videoUrl.trim() || undefined,
-      hasSizeChart: newProduct.hasSizeChart,
+      hasSizeChart: newProduct.hasSizeChart && finalSizes.length > 0,
       images: newProduct.images,
       features: {
         ar: featuresList.length > 0 ? featuresList : ['خامة عالية الجودة', 'تصميم عصري'],
@@ -1276,7 +1274,9 @@ export default function AdminDashboard() {
                             />
                           ))}
                           <span style={{ fontSize: '12px', fontWeight: 600, color: '#6c757d', marginRight: '8px' }}>المقاسات:</span>
-                          <span className={styles.sizeBadge}>{p.sizes?.join(' - ') || 'M إلى 6XL'}</span>
+                          <span className={styles.sizeBadge}>
+                            {Array.isArray(p.sizes) && p.sizes.length > 0 ? p.sizes.join(' - ') : 'بدون مقاسات'}
+                          </span>
                         </div>
 
                         <div className={styles.productCardActions}>
@@ -1639,7 +1639,20 @@ export default function AdminDashboard() {
 
                 {/* 4. Sizes Selection */}
                 <div className={styles.formGroupFull}>
-                  <label style={{ fontSize: '14px', fontWeight: 800 }}>المقاسات المتوفرة (اضغط لتحديد المقاس)</label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '14px', fontWeight: 800, margin: 0 }}>
+                      المقاسات المتوفرة (اختياري — اتركها فارغة لو المنتج بدون مقاسات)
+                    </label>
+                    {newProduct.sizes.length > 0 && (
+                      <button
+                        type="button"
+                        className={styles.removeColorBtn}
+                        onClick={() => setNewProduct(prev => ({ ...prev, sizes: [], hasSizeChart: false }))}
+                      >
+                        ✕ إلغاء كل المقاسات (بدون مقاسات)
+                      </button>
+                    )}
+                  </div>
                   <div className={styles.sizeChips}>
                     {sizePresets.map((s) => {
                       const isSelected = newProduct.sizes.includes(s);

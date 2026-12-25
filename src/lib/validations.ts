@@ -29,7 +29,7 @@ export const orderSchema = z.object({
   items: z.array(z.object({
     productName: z.string().default("منتج"),
     color: z.string().default("افتراضي"),
-    size: z.string().default("Free Size"),
+    size: z.string().optional().default(""),
     quantity: z.number().default(1),
     price: z.number().default(0)
   })).min(1, "يجب أن تحتوي السلة على منتج واحد على الأقل")

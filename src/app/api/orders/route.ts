@@ -77,7 +77,7 @@ export async function POST(req: Request) {
       data.items = data.items.map((it: any) => ({
         productName: typeof it.productName === 'string' ? it.productName.trim() : (it.productName?.ar || it.productName?.en || 'منتج'),
         color: typeof it.color === 'string' ? it.color.trim() : (it.color?.ar || it.color?.en || 'افتراضي'),
-        size: typeof it.size === 'string' ? it.size.trim() : 'Free Size',
+        size: typeof it.size === 'string' ? it.size.trim() : '',
         quantity: Number(it.quantity) || 1,
         price: Number(it.price) || 0,
       }));

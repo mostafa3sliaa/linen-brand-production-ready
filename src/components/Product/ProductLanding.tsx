@@ -45,7 +45,8 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   const PRODUCT = initialProduct || productsData.products[0];
   const productShipping = typeof PRODUCT?.shipping === 'number' ? PRODUCT.shipping : (Number(PRODUCT?.shipping) || 50);
   const defaultColor = PRODUCT?.colors?.[0] || { id: 'default', label: { ar: 'افتراضي', en: 'Default' }, hex: '#000', images: ['/images/black-suit.jpg'] };
-  const defaultSize = PRODUCT?.sizes?.[0] || 'L';
+  const hasSizes = Array.isArray(PRODUCT?.sizes) && PRODUCT.sizes.length > 0;
+  const defaultSize = hasSizes ? PRODUCT.sizes[0] : '';
 
   const [activeColor, setActiveColor] = useState(defaultColor);
   const [colorTrigger, setColorTrigger] = useState(0);
@@ -135,8 +136,9 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   const checkoutRef = useRef<HTMLDivElement>(null);
 
   const addToCart = (color = activeColor, size = activeSize) => {
-    if (!color || !size) return;
-    const itemKey = `${PRODUCT.id || 'p'}-${color.id}-${size}-${gender}`;
+    if (!color || (hasSizes && !size)) return;
+    const normalizedSize = hasSizes ? size : '';
+    const itemKey = `${PRODUCT.id || 'p'}-${color.id}-${normalizedSize || 'nosize'}-${gender}`;
     const existingItem = cart.find(item => item.id === itemKey);
     
     if (existingItem) {
@@ -150,7 +152,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
         productName: itemProductName,
         colorId: color.id,
         colorLabel: itemColorLabel,
-        size: size || 'Free Size',
+        size: normalizedSize,
         price: Number(PRODUCT?.price) || 0,
         quantity: 1,
         colorImage: itemImage,
@@ -283,7 +285,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
         items: cart.map(item => ({
           productName: item.productName || getSafeText(PRODUCT?.name, isAr, 'منتج'),
           color: item.colorLabel || 'افتراضي',
-          size: item.size || 'Free Size',
+          size: item.size || '',
           quantity: Number(item.quantity) || 1,
           price: Number(item.price) || Number(PRODUCT?.price) || 0
         }))
@@ -451,6 +453,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
             </div>
           </div>
 
+          {hasSizes && (
           <div className={styles.section}>
             <div className={styles.sizeHeader}>
               <h3 className={styles.sectionTitle}>{isAr ? 'المقاس' : 'Size'}: <span>{activeSize}</span></h3>
@@ -498,6 +501,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
               </div>
             )}
           </div>
+          )}
 
           <button className={styles.ctaBtn} onClick={() => addToCart()}>
             {isAr ? 'أضف إلى الطلب' : 'Add to Cart'}
@@ -584,7 +588,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
                 <div className={styles.invoiceItems}>
                   {cart.map((item: any, idx: number) => (
                     <div key={idx} className={styles.invoiceItem}>
-                      <span>{item.quantity}x {item.colorLabel} - {item.size}</span>
+                      <span>{item.quantity}x {item.colorLabel}{item.size ? ` - ${item.size}` : ''}</span>
                       <span>{item.price * item.quantity} {isAr ? 'ج.م' : 'EGP'}</span>
                     </div>
                   ))}

@@ -803,7 +803,10 @@ input:checked + .slider:before {
 }
 
 .formGroup input,
-.formGroup textarea {
+.formGroup textarea,
+.formGroupFull input[type="text"],
+.formGroupFull input[type="number"],
+.formGroupFull textarea {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid #ced4da;
@@ -811,6 +814,14 @@ input:checked + .slider:before {
   font-family: inherit;
   font-size: 14px;
   outline: none;
+}
+
+.formGroupFull label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #495057;
+  margin-bottom: 6px;
 }
 
 .formGroup input:focus,
