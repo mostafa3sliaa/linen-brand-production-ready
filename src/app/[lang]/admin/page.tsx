@@ -953,7 +953,16 @@ export default function AdminDashboard() {
           >
             <span>⚙️</span> إعدادات البيكسل والتتبع
           </button>
-          <div style={{ marginInlineStart: 'auto', display: 'flex', gap: '8px' }}>
+          <div style={{ marginInlineStart: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <Link
+              href="/ar"
+              target="_blank"
+              className={styles.exportBtn}
+              style={{ padding: '8px 14px', fontSize: '13px', borderRadius: '8px' }}
+              title="فتح الصفحة الرئيسية للمتجر"
+            >
+              🌐 فتح الموقع
+            </Link>
             <button
               type="button"
               onClick={() => { fetchOrders(); fetchProducts(); }}
