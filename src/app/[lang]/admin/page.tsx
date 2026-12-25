@@ -1111,118 +1111,222 @@ export default function AdminDashboard() {
             ) : filteredOrders.length === 0 ? (
               <div className={styles.emptyState}>لا توجد طلبات مطابقة للفلاتر المختارة.</div>
             ) : (
-              <div className={styles.tableResponsive}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>الحالة</th>
-                      <th>التاريخ والوقت</th>
-                      <th>العميل والموبايل</th>
-                      <th>العنوان</th>
-                      <th>المنتج والتفاصيل</th>
-                      <th>الأسعار والشحن</th>
-                      <th>إجراءات سريعة</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOrders.map((order, idx) => {
-                      const status = order['الحالة'] || 'New';
-                      const isNew = status === 'New';
-                      const phone = formatEgyptianPhone(order['رقم الهاتف']);
-                      const dupCount = phone ? (phoneCounts.get(phone) || 0) : 0;
-                      const address = getOrderAddress(order);
-                      const prodTotal = getOrderProductsTotal(order);
-                      const shipping = getOrderShipping(order);
-                      const total = getOrderTotal(order);
-                      const isRowCopied = copiedRowId === order['رقم الطلب'];
-                      const prodCategory = extractOrderProductName(order, products);
+              <>
+                {/* Desktop Table View (>= 961px) */}
+                <div className={styles.tableResponsive}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>الحالة</th>
+                        <th>التاريخ والوقت</th>
+                        <th>العميل والموبايل</th>
+                        <th>العنوان</th>
+                        <th>المنتج والتفاصيل</th>
+                        <th>الأسعار والشحن</th>
+                        <th>إجراءات سريعة</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredOrders.map((order, idx) => {
+                        const status = order['الحالة'] || 'New';
+                        const isNew = status === 'New';
+                        const phone = formatEgyptianPhone(order['رقم الهاتف']);
+                        const dupCount = phone ? (phoneCounts.get(phone) || 0) : 0;
+                        const address = getOrderAddress(order);
+                        const prodTotal = getOrderProductsTotal(order);
+                        const shipping = getOrderShipping(order);
+                        const total = getOrderTotal(order);
+                        const isRowCopied = copiedRowId === order['رقم الطلب'];
+                        const prodCategory = extractOrderProductName(order, products);
 
-                      return (
-                        <tr key={order['رقم الطلب'] || idx} className={isNew ? styles.newRow : ''}>
-                          <td>
-                            <select
-                              value={status}
-                              onChange={(e) => updateStatus([order['رقم الطلب']], e.target.value)}
-                              className={`${styles.statusSelect} ${styles[status.toLowerCase()] || ''}`}
-                            >
-                              <option value="New">🔵 جديد</option>
-                              <option value="Confirmed">🟡 تم التأكيد</option>
-                              <option value="Processed">🟢 تم الشحن</option>
-                              <option value="Cancelled">🔴 ملغي</option>
-                            </select>
-                          </td>
-                          <td className={styles.dateTimeCell}>
-                            <div className={styles.dateText}>{(order['التاريخ والوقت'] || '').split(' ')[0]}</div>
-                            <div className={styles.timeText}>{(order['التاريخ والوقت'] || '').split(' ')[1] || ''}</div>
-                          </td>
-                          <td>
+                        return (
+                          <tr key={order['رقم الطلب'] || idx} className={isNew ? styles.newRow : ''}>
+                            <td>
+                              <select
+                                value={status}
+                                onChange={(e) => updateStatus([order['رقم الطلب']], e.target.value)}
+                                className={`${styles.statusSelect} ${styles[status.toLowerCase()] || ''}`}
+                              >
+                                <option value="New">🔵 جديد</option>
+                                <option value="Confirmed">🟡 تم التأكيد</option>
+                                <option value="Processed">🟢 تم الشحن</option>
+                                <option value="Cancelled">🔴 ملغي</option>
+                              </select>
+                            </td>
+                            <td className={styles.dateTimeCell}>
+                              <div className={styles.dateText}>{(order['التاريخ والوقت'] || '').split(' ')[0]}</div>
+                              <div className={styles.timeText}>{(order['التاريخ والوقت'] || '').split(' ')[1] || ''}</div>
+                            </td>
+                            <td>
+                              <div className={styles.customerName}>{order['اسم العميل']}</div>
+                              <div className={styles.customerPhone} dir="ltr">{phone || '-'}</div>
+                              {dupCount >= 2 && (
+                                <span className={styles.duplicateBadge} title={`هذا الرقم طلب ${dupCount} مرات`}>
+                                  ⚠️ مكرر ({dupCount})
+                                </span>
+                              )}
+                            </td>
+                            <td className={styles.addressCell}>
+                              <div className={styles.govTag}>{order['المحافظة']}</div>
+                              <div className={styles.addressText}>{address || '-'}</div>
+                              {order['ملاحظات'] && (
+                                <div className={styles.orderNoteInline}>📝 {order['ملاحظات']}</div>
+                              )}
+                            </td>
+                            <td className={styles.itemsCell}>
+                              <span className={styles.productTag}>{prodCategory}</span>
+                              <pre className={styles.preItems}>{order['المنتجات']}</pre>
+                            </td>
+                            <td className={styles.priceCell}>
+                              <div>منتجات: <strong>{prodTotal ? `${prodTotal} ج` : '-'}</strong></div>
+                              <div>شحن: <strong>{shipping ? `${shipping} ج` : '-'}</strong></div>
+                              <div className={styles.totalPrice}>الإجمالي: {total ? `${total} ج` : '-'}</div>
+                            </td>
+                            <td>
+                              <div className={styles.actionCell}>
+                                {phone && (
+                                  <a
+                                    href={buildWhatsAppUrl(order)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.whatsappBtn}
+                                    title="تأكيد الطلب عبر واتساب"
+                                  >
+                                    💬 واتساب
+                                  </a>
+                                )}
+                                <div className={styles.actionSubRow}>
+                                  <button
+                                    type="button"
+                                    className={`${styles.quickCopyBtn} ${isRowCopied ? styles.quickCopyBtnDone : ''}`}
+                                    style={{ flex: 1 }}
+                                    title="نسخ تفاصيل الطلب فوراً"
+                                    onClick={() => handleQuickCopy(order)}
+                                  >
+                                    {isRowCopied ? '✓ تم' : '📋 نسخ'}
+                                  </button>
+                                  <button 
+                                    type="button"
+                                    className={styles.iconBtn}
+                                    title="عرض تفاصيل الطلب"
+                                    onClick={() => {
+                                      setViewOrder(order);
+                                      setCopied(false);
+                                    }}
+                                  >
+                                    👁️
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile & Tablet Card View (<= 960px — zero horizontal scroll!) */}
+                <div className={styles.mobileOrdersList}>
+                  {filteredOrders.map((order, idx) => {
+                    const status = order['الحالة'] || 'New';
+                    const isNew = status === 'New';
+                    const phone = formatEgyptianPhone(order['رقم الهاتف']);
+                    const dupCount = phone ? (phoneCounts.get(phone) || 0) : 0;
+                    const address = getOrderAddress(order);
+                    const prodTotal = getOrderProductsTotal(order);
+                    const shipping = getOrderShipping(order);
+                    const total = getOrderTotal(order);
+                    const isRowCopied = copiedRowId === order['رقم الطلب'];
+                    const prodCategory = extractOrderProductName(order, products);
+
+                    return (
+                      <div
+                        key={`m-${order['رقم الطلب'] || idx}`}
+                        className={`${styles.mobileOrderCard} ${isNew ? styles.mobileOrderCardNew : ''}`}
+                      >
+                        <div className={styles.mobileOrderTop}>
+                          <select
+                            value={status}
+                            onChange={(e) => updateStatus([order['رقم الطلب']], e.target.value)}
+                            className={`${styles.statusSelect} ${styles[status.toLowerCase()] || ''}`}
+                          >
+                            <option value="New">🔵 جديد</option>
+                            <option value="Confirmed">🟡 تم التأكيد</option>
+                            <option value="Processed">🟢 تم الشحن</option>
+                            <option value="Cancelled">🔴 ملغي</option>
+                          </select>
+                          <div className={styles.mobileOrderDate}>
+                            {order['التاريخ والوقت']}
+                          </div>
+                        </div>
+
+                        <div className={styles.mobileOrderCustomer}>
+                          <div>
                             <div className={styles.customerName}>{order['اسم العميل']}</div>
                             <div className={styles.customerPhone} dir="ltr">{phone || '-'}</div>
-                            {dupCount >= 2 && (
-                              <span className={styles.duplicateBadge} title={`هذا الرقم طلب ${dupCount} مرات`}>
-                                ⚠️ مكرر ({dupCount})
-                              </span>
-                            )}
-                          </td>
-                          <td className={styles.addressCell}>
-                            <div className={styles.govTag}>{order['المحافظة']}</div>
-                            <div className={styles.addressText}>{address || '-'}</div>
-                            {order['ملاحظات'] && (
-                              <div className={styles.orderNoteInline}>📝 {order['ملاحظات']}</div>
-                            )}
-                          </td>
-                          <td className={styles.itemsCell}>
-                            <span className={styles.productTag}>{prodCategory}</span>
-                            <pre className={styles.preItems}>{order['المنتجات']}</pre>
-                          </td>
-                          <td className={styles.priceCell}>
-                            <div>منتجات: <strong>{prodTotal ? `${prodTotal} ج` : '-'}</strong></div>
-                            <div>شحن: <strong>{shipping ? `${shipping} ج` : '-'}</strong></div>
-                            <div className={styles.totalPrice}>الإجمالي: {total ? `${total} ج` : '-'}</div>
-                          </td>
-                          <td>
-                            <div className={styles.actionCell}>
-                              {phone && (
-                                <a
-                                  href={buildWhatsAppUrl(order)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={styles.whatsappBtn}
-                                  title="تأكيد الطلب عبر واتساب"
-                                >
-                                  💬 واتساب
-                                </a>
-                              )}
-                              <div className={styles.actionSubRow}>
-                                <button
-                                  type="button"
-                                  className={`${styles.quickCopyBtn} ${isRowCopied ? styles.quickCopyBtnDone : ''}`}
-                                  style={{ flex: 1 }}
-                                  title="نسخ تفاصيل الطلب فوراً"
-                                  onClick={() => handleQuickCopy(order)}
-                                >
-                                  {isRowCopied ? '✓ تم' : '📋 نسخ'}
-                                </button>
-                                <button 
-                                  type="button"
-                                  className={styles.iconBtn}
-                                  title="عرض تفاصيل الطلب"
-                                  onClick={() => {
-                                    setViewOrder(order);
-                                    setCopied(false);
-                                  }}
-                                >
-                                  👁️
-                                </button>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </div>
+                          {dupCount >= 2 && (
+                            <span className={styles.duplicateBadge}>⚠️ مكرر ({dupCount})</span>
+                          )}
+                        </div>
+
+                        <div className={styles.mobileOrderAddress}>
+                          <span className={styles.govTag}>{order['المحافظة']}</span>
+                          <span className={styles.addressText}>{address || '-'}</span>
+                          {order['ملاحظات'] && (
+                            <div className={styles.orderNoteInline}>📝 {order['ملاحظات']}</div>
+                          )}
+                        </div>
+
+                        <div className={styles.mobileOrderItems}>
+                          <span className={styles.productTag}>{prodCategory}</span>
+                          <pre className={styles.preItems}>{order['المنتجات']}</pre>
+                        </div>
+
+                        <div className={styles.mobileOrderPrices}>
+                          <span>منتجات: <strong>{prodTotal ? `${prodTotal} ج` : '-'}</strong></span>
+                          <span>شحن: <strong>{shipping ? `${shipping} ج` : '-'}</strong></span>
+                          <span className={styles.totalPrice}>الإجمالي: {total ? `${total} ج` : '-'}</span>
+                        </div>
+
+                        <div className={styles.mobileOrderActions}>
+                          {phone && (
+                            <a
+                              href={buildWhatsAppUrl(order)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.whatsappBtn}
+                              style={{ flex: 1, padding: '9px 10px' }}
+                            >
+                              💬 واتساب
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            className={`${styles.quickCopyBtn} ${isRowCopied ? styles.quickCopyBtnDone : ''}`}
+                            style={{ flex: 1, padding: '9px 10px' }}
+                            onClick={() => handleQuickCopy(order)}
+                          >
+                            {isRowCopied ? '✓ تم النسخ' : '📋 نسخ'}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.iconBtn}
+                            style={{ padding: '8px 12px' }}
+                            onClick={() => {
+                              setViewOrder(order);
+                              setCopied(false);
+                            }}
+                          >
+                            👁️
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </>
         )}

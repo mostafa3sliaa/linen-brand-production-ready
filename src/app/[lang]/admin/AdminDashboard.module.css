@@ -1517,6 +1517,98 @@ input:checked + .slider:before {
   margin-top: 16px;
 }
 
+/* Mobile & Tablet Card List for Orders (replaces table <= 960px so there is ZERO horizontal scroll) */
+.mobileOrdersList {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mobileOrderCard {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+}
+
+.mobileOrderCardNew {
+  border-right: 4px solid #1971c2;
+  background: #f8fcff;
+}
+
+.mobileOrderTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #f1f3f5;
+  padding-bottom: 8px;
+}
+
+.mobileOrderDate {
+  font-size: 11.5px;
+  color: #6c757d;
+  font-weight: 600;
+  direction: ltr;
+}
+
+.mobileOrderCustomer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobileOrderAddress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: #f8f9fa;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.mobileOrderItems {
+  background: #fdfbf7;
+  border: 1px solid #efe7d8;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.mobileOrderPrices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #495057;
+  padding-top: 4px;
+}
+
+.mobileOrderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f3f5;
+}
+
+@media (max-width: 960px) {
+  .tableResponsive {
+    display: none;
+  }
+
+  .mobileOrdersList {
+    display: flex;
+  }
+}
+
 /* Mobile Responsive Adjustments */
 @media (max-width: 768px) {
   .container {

@@ -9,11 +9,13 @@
 .mainStage {
   position: relative;
   width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
   aspect-ratio: 3/4;
-  max-height: min(650px, 80vh);
-  background-color: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-radius: var(--radius-md);
+  max-height: min(520px, 66vh);
+  background-color: #f6f5f2;
+  border: 1px solid #ece7df;
+  border-radius: 14px;
   overflow: hidden;
   cursor: zoom-in;
   user-select: none;
