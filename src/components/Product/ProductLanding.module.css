@@ -542,14 +542,66 @@
 }
 
 .successPopup h3 {
-  color: var(--color-black);
-  font-size: var(--text-xl);
-  margin-bottom: var(--space-2);
+  color: #0d4e2b;
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 14px;
 }
 
 .successPopup p {
   color: var(--color-dark-grey);
   font-size: var(--text-base);
+}
+
+.successShippingBox {
+  background: linear-gradient(135deg, #edf9f2 0%, #fdf9ee 100%);
+  border: 1.5px solid #bfe3cd;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.shippingTruckIcon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.successShippingBox p {
+  color: #163a27;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.successCountdown {
+  font-size: 13px !important;
+  color: #6b7280 !important;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.browseMoreBtn {
+  width: 100%;
+  padding: 13px 20px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #14703e 0%, #0d4e2b 100%);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  border: 1px solid rgba(212, 184, 140, 0.5);
+  box-shadow: 0 6px 16px rgba(17, 94, 52, 0.24);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.browseMoreBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(17, 94, 52, 0.32);
 }
 
 @keyframes fadeIn {

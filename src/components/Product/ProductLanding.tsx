@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import ImageGallery from './ImageGallery';
 import SizeGuideModal from './SizeGuideModal';
 import MiniCartDrawer from './MiniCartDrawer';
@@ -41,6 +42,7 @@ type CartItem = {
 };
 
 export default function ProductLanding({ lang, initialProduct }: { lang: string; initialProduct?: any }) {
+  const router = useRouter();
   const isAr = lang === 'ar';
   const PRODUCT = initialProduct || productsData.products[0];
   const productShipping = typeof PRODUCT?.shipping === 'number' ? PRODUCT.shipping : (Number(PRODUCT?.shipping) || 50);
@@ -97,6 +99,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   const [reviewMode, setReviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [redirectSeconds, setRedirectSeconds] = useState(5);
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -123,15 +126,18 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
     localStorage.setItem('linen_brand_user_info', JSON.stringify(formData));
   }, [formData]);
 
-  // Handle success message timeout
+  // Handle success popup countdown and auto-redirect to main storefront
   useEffect(() => {
-    if (submitted) {
-      const timer = setTimeout(() => {
-        setSubmitted(false);
-      }, 3000); // 3 seconds
-      return () => clearTimeout(timer);
+    if (!submitted) return;
+    if (redirectSeconds <= 0) {
+      router.push(`/${lang}`);
+      return;
     }
-  }, [submitted]);
+    const timer = setTimeout(() => {
+      setRedirectSeconds((prev) => prev - 1);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [submitted, redirectSeconds, lang, router]);
 
   const checkoutRef = useRef<HTMLDivElement>(null);
 
@@ -299,6 +305,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
 
       if (res.ok) {
         setReviewMode(false);
+        setRedirectSeconds(5);
         setSubmitted(true);
         
         // Pixel Event: Purchase / CompletePayment
@@ -645,13 +652,32 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
           </div>
         )}
 
-        {/* Small Success Toast/Popup */}
+        {/* Order Confirmed Popup + Auto Redirect to Storefront */}
         {submitted && (
           <div className={styles.successPopupOverlay}>
             <div className={styles.successPopup}>
               <div className={styles.successIcon}>✓</div>
-              <h3>{isAr ? 'تم استلام طلبك بنجاح!' : 'Order received successfully!'}</h3>
-              <p>{isAr ? 'سنتواصل معك قريباً لتأكيد الشحن.' : 'We will contact you soon.'}</p>
+              <h3>{isAr ? 'تم استلام طلبك بنجاح!' : 'Order Received Successfully!'}</h3>
+              <div className={styles.successShippingBox}>
+                <span className={styles.shippingTruckIcon} aria-hidden="true">🚚</span>
+                <p>
+                  {isAr
+                    ? 'سيتواصل معك أحد مندوبي شركة الشحن خلال 3 إلى 5 أيام عمل لتسليم طلبك.'
+                    : 'A representative from the shipping company will contact you within 3 to 5 business days to deliver your order.'}
+                </p>
+              </div>
+              <p className={styles.successCountdown}>
+                {isAr
+                  ? `جاري تحويلك لباقي المنتجات خلال ${redirectSeconds} ثواني...`
+                  : `Redirecting you to browse more products in ${redirectSeconds}s...`}
+              </p>
+              <button
+                type="button"
+                className={styles.browseMoreBtn}
+                onClick={() => router.push(`/${lang}`)}
+              >
+                {isAr ? '🛍️ تصفح باقي المنتجات الآن' : '🛍️ Browse More Products Now'}
+              </button>
             </div>
           </div>
         )}
