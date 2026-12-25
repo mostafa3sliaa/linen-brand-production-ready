@@ -120,7 +120,7 @@ export async function POST(req: Request) {
       orderId,
       `${date} ${time}`,
       data.customerName,
-      data.phone,
+      `'${data.phone}`,
       data.governorate,
       data.address,
       itemsString,

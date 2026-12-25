@@ -55,6 +55,105 @@ function buildEditableSizeChart(
   return result;
 }
 
+function formatEgyptianPhone(raw: any): string {
+  const s = String(raw || '').trim().replace(/^'/, '');
+  if (!s) return '';
+  if (/^1[0125][0-9]{8}$/.test(s)) return `0${s}`;
+  return s;
+}
+
+function getOrderAddress(o: any): string {
+  return o?.['العنوان التفصيلي'] || o?.['العنوان بالتفصيل'] || o?.['العنوان'] || '';
+}
+
+function getOrderProductsTotal(o: any): string {
+  return String(o?.['إجمالي المنتجات'] ?? o?.['سعر المنتجات'] ?? '').trim();
+}
+
+function getOrderShipping(o: any): string {
+  return String(o?.['مصاريف الشحن'] ?? o?.['الشحن'] ?? '').trim();
+}
+
+function getOrderTotal(o: any): string {
+  return String(o?.['الإجمالي الكلي'] ?? o?.['الإجمالي'] ?? '').trim();
+}
+
+function getCairoDateString(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
+  return d.toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' });
+}
+
+function extractOrderProductName(order: any, catalogProducts: any[]): string {
+  const rawItems = String(order?.['المنتجات'] || '').trim();
+  if (!rawItems) return 'منتج غير محدد';
+
+  const firstLine = rawItems.split('\n')[0].trim();
+  const lower = firstLine.toLowerCase();
+
+  // Match against active catalog products first
+  for (const p of catalogProducts) {
+    const arName = String(p?.name?.ar || '').trim();
+    const enName = String(p?.name?.en || '').trim();
+    if (arName && arName.length >= 2 && lower.includes(arName.toLowerCase())) {
+      return arName;
+    }
+    if (enName && enName.length >= 2 && lower.includes(enName.toLowerCase())) {
+      return arName || enName;
+    }
+  }
+
+  // Legacy short name for linen suit
+  if (lower.startsWith('كتان') || lower.includes('طقم كتان')) {
+    return 'طقم كتان بريميوم';
+  }
+
+  // Extract clean product prefix before " - لون " or " - الكمية "
+  const splitMatch = firstLine.split(/\s+-\s+(?:لون|الكمية|مقاس)/)[0]?.trim();
+  if (splitMatch && splitMatch.length > 0 && splitMatch !== '.') {
+    return splitMatch.length > 36 ? `${splitMatch.slice(0, 36)}…` : splitMatch;
+  }
+
+  return firstLine === '.' || firstLine.startsWith('. ') ? 'منتجات تجريبية' : firstLine.slice(0, 36);
+}
+
+function buildOrderCopyText(order: any): string {
+  const phone = formatEgyptianPhone(order['رقم الهاتف']);
+  const address = getOrderAddress(order);
+  const prodTotal = getOrderProductsTotal(order) || '-';
+  const shipping = getOrderShipping(order) || '-';
+  const finalTotal = getOrderTotal(order) || '-';
+  return `📦 تفاصيل الطلب (${order['رقم الطلب']}):
+👤 العميل: ${order['اسم العميل']}
+📞 الهاتف: ${phone}
+📍 المحافظة: ${order['المحافظة']}
+🏠 العنوان: ${address}
+🏷️ المنتجات:
+${order['المنتجات']}
+💵 سعر المنتجات: ${prodTotal} جنيه
+🚚 الشحن: ${shipping} جنيه
+💰 الإجمالي الكلي: ${finalTotal} جنيه
+📝 ملاحظات: ${order['ملاحظات'] || 'لا يوجد'}
+⏰ التاريخ: ${order['التاريخ والوقت']}`;
+}
+
+function buildWhatsAppUrl(order: any): string {
+  const phone = formatEgyptianPhone(order['رقم الهاتف']).replace(/[^0-9]/g, '');
+  if (!phone) return '#';
+  const waPhone = phone.startsWith('0') ? `2${phone}` : phone.startsWith('20') ? phone : `20${phone}`;
+  const address = getOrderAddress(order);
+  const total = getOrderTotal(order);
+  const msg = `أهلاً بك يا ${order['اسم العميل'] || 'فندم'} 🌿
+معاك متجر MITSH لتأكيد طلبك:
+
+🏷️ المنتج:
+${order['المنتجات']}
+📍 العنوان: ${order['المحافظة'] || ''}${address ? ` - ${address}` : ''}
+💰 الإجمالي شامل الشحن: ${total} جنيه
+
+يرجى تأكيد الطلب لتجهيزه وشحنه فوراً ✨`;
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+}
+
 export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
@@ -65,7 +164,10 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [viewOrder, setViewOrder] = useState<any | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
   const [filterDate, setFilterDate] = useState<string>('All');
+  const [filterProduct, setFilterProduct] = useState<string>('All');
+  const [filterStatus, setFilterStatus] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Products State
@@ -124,18 +226,6 @@ export default function AdminDashboard() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password === '1234') {
-      setIsAuthenticated(true);
-      fetchOrders();
-      fetchProducts();
-      fetchSettings();
-    } else {
-      alert("كلمة المرور غير صحيحة");
-    }
-  };
-
   const fetchOrders = async () => {
     setLoading(true);
     try {
@@ -176,6 +266,43 @@ export default function AdminDashboard() {
     }
   };
 
+  // Restore admin login session so refreshing the page doesn't ask for password again
+  useEffect(() => {
+    const savedAuth = typeof window !== 'undefined' ? localStorage.getItem('mitsh_admin_auth') : null;
+    if (savedAuth === '1') {
+      const t = setTimeout(() => {
+        setIsAuthenticated(true);
+        fetchOrders();
+        fetchProducts();
+        fetchSettings();
+      }, 0);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password === '1234') {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('mitsh_admin_auth', '1');
+      }
+      setIsAuthenticated(true);
+      fetchOrders();
+      fetchProducts();
+      fetchSettings();
+    } else {
+      alert("كلمة المرور غير صحيحة");
+    }
+  };
+
+  const handleLogout = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('mitsh_admin_auth');
+    }
+    setIsAuthenticated(false);
+    setPassword('');
+  };
+
   const updateStatus = async (orderIds: string[], status: string) => {
     try {
       const res = await fetch('/api/orders/status', {
@@ -184,19 +311,12 @@ export default function AdminDashboard() {
         body: JSON.stringify({ orderIds, status })
       });
       if (res.ok) {
-        setOrders(orders.map(o => 
+        setOrders(prev => prev.map(o => 
           orderIds.includes(o['رقم الطلب']) ? { ...o, 'الحالة': status } : o
         ));
       }
     } catch (err) {
       console.error("Failed to update status", err);
-    }
-  };
-
-  const markAllProcessed = () => {
-    const newOrderIds = orders.filter(o => o['الحالة'] === 'New').map(o => o['رقم الطلب']);
-    if (newOrderIds.length > 0) {
-      updateStatus(newOrderIds, 'Processed');
     }
   };
 
@@ -682,31 +802,114 @@ export default function AdminDashboard() {
     }
   };
 
+  const todayStr = useMemo(() => getCairoDateString(0), []);
+  const yesterdayStr = useMemo(() => getCairoDateString(-1), []);
+
+  // Count phone occurrences to warn about duplicate orders
+  const phoneCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const o of orders) {
+      const p = formatEgyptianPhone(o['رقم الهاتف']);
+      if (p) map.set(p, (map.get(p) || 0) + 1);
+    }
+    return map;
+  }, [orders]);
+
+  // Group orders by product so user can separate products with 1 click
+  const productTabs = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of orders) {
+      const pName = extractOrderProductName(o, products);
+      counts.set(pName, (counts.get(pName) || 0) + 1);
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({ name, count }));
+    return [{ name: 'All', count: orders.length }, ...sorted];
+  }, [orders, products]);
+
   // Get unique dates for filter
   const uniqueDates = useMemo(() => {
     const dates = orders.map(o => {
       const dateTime = o['التاريخ والوقت'] || '';
-      return dateTime.split(' ')[0]; // Extract just the DD/MM/YYYY part
+      return dateTime.split(' ')[0];
     }).filter(d => d);
     return Array.from(new Set(dates));
   }, [orders]);
 
-  // Filter orders by selected date and search query
+  // Filter orders by product, status, date, and search query
   const filteredOrders = useMemo(() => {
     return orders.filter(o => {
+      // Product Match
+      if (filterProduct !== 'All') {
+        const orderProd = extractOrderProductName(o, products);
+        if (orderProd !== filterProduct) return false;
+      }
+
+      // Status Match
+      if (filterStatus !== 'All') {
+        const st = o['الحالة'] || 'New';
+        if (st !== filterStatus) return false;
+      }
+
       // Date Match
       const dateTime = o['التاريخ والوقت'] || '';
       const dateMatch = filterDate === 'All' || dateTime.startsWith(filterDate);
-      
-      // Search Match
-      const searchLower = searchQuery.toLowerCase();
-      const nameMatch = (o['اسم العميل'] || '').toLowerCase().includes(searchLower);
-      const phoneMatch = (o['رقم الهاتف'] || '').includes(searchLower);
-      const searchMatch = !searchQuery || nameMatch || phoneMatch;
+      if (!dateMatch) return false;
 
-      return dateMatch && searchMatch;
+      // Search Match (Name, Phone with or without 0, Governorate, Address, Items)
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const nameMatch = String(o['اسم العميل'] || '').toLowerCase().includes(q);
+        const rawPhone = String(o['رقم الهاتف'] || '').toLowerCase();
+        const fmtPhone = formatEgyptianPhone(o['رقم الهاتف']).toLowerCase();
+        const govMatch = String(o['المحافظة'] || '').toLowerCase().includes(q);
+        const addrMatch = getOrderAddress(o).toLowerCase().includes(q);
+        const itemsMatch = String(o['المنتجات'] || '').toLowerCase().includes(q);
+        if (!nameMatch && !rawPhone.includes(q) && !fmtPhone.includes(q) && !govMatch && !addrMatch && !itemsMatch) {
+          return false;
+        }
+      }
+
+      return true;
     });
-  }, [orders, filterDate, searchQuery]);
+  }, [orders, products, filterProduct, filterStatus, filterDate, searchQuery]);
+
+  // Filtered sales revenue (excludes Cancelled orders)
+  const filteredRevenue = useMemo(() => {
+    return filteredOrders.reduce((sum, o) => {
+      if (o['الحالة'] === 'Cancelled') return sum;
+      const val = Number(String(getOrderTotal(o)).replace(/[^0-9.]/g, '')) || 0;
+      return sum + val;
+    }, 0);
+  }, [filteredOrders]);
+
+  // Build filtered Excel download URL
+  const exportUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (filterDate !== 'All') params.set('date', filterDate);
+    if (filterStatus !== 'All') params.set('status', filterStatus);
+    if (filterProduct !== 'All') params.set('product', filterProduct);
+    if (searchQuery.trim()) params.set('search', searchQuery.trim());
+    const qs = params.toString();
+    return `/api/orders/export${qs ? `?${qs}` : ''}`;
+  }, [filterDate, filterStatus, filterProduct, searchQuery]);
+
+  const markAllProcessed = () => {
+    const newOrderIds = filteredOrders.filter(o => o['الحالة'] === 'New').map(o => o['رقم الطلب']);
+    if (newOrderIds.length > 0) {
+      updateStatus(newOrderIds, 'Processed');
+    }
+  };
+
+  const handleQuickCopy = (order: any) => {
+    navigator.clipboard.writeText(buildOrderCopyText(order));
+    const id = order['رقم الطلب'];
+    setCopiedRowId(id);
+    setTimeout(() => {
+      setCopiedRowId(prev => (prev === id ? null : prev));
+    }, 1800);
+  };
 
   if (!isAuthenticated) {
     return (
@@ -738,7 +941,7 @@ export default function AdminDashboard() {
             className={`${styles.tabBtn} ${activeTab === 'orders' ? styles.tabBtnActive : ''}`}
             onClick={() => setActiveTab('orders')}
           >
-            <span>📦</span> الطلبات الواردة ({filteredOrders.length})
+            <span>📦</span> الطلبات الواردة ({orders.length})
           </button>
           <button 
             className={`${styles.tabBtn} ${activeTab === 'products' ? styles.tabBtnActive : ''}`}
@@ -752,6 +955,24 @@ export default function AdminDashboard() {
           >
             <span>⚙️</span> إعدادات البيكسل والتتبع
           </button>
+          <div style={{ marginInlineStart: 'auto', display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => { fetchOrders(); fetchProducts(); }}
+              className={styles.secondaryBtn}
+              title="تحديث البيانات"
+            >
+              🔄 تحديث
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={styles.deleteProductBtn}
+              title="تسجيل الخروج"
+            >
+              خروج
+            </button>
+          </div>
         </div>
 
         {/* Success Notifications */}
@@ -767,11 +988,11 @@ export default function AdminDashboard() {
             <div className={styles.header}>
               <div className={styles.headerLeft}>
                 <h1 className={styles.title}>الطلبات الواردة</h1>
-                
+
                 <div className={styles.filterGroup}>
                   <input
                     type="text"
-                    placeholder="بحث بالاسم أو رقم الموبايل..."
+                    placeholder="بحث بالاسم، الموبايل، المحافظة..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className={styles.searchInput}
@@ -788,34 +1009,109 @@ export default function AdminDashboard() {
                   </select>
                 </div>
 
-                <button onClick={markAllProcessed} className={styles.secondaryBtn}>
-                  تحديد الكل كـ مقروء ✓
-                </button>
+                {filteredOrders.some(o => o['الحالة'] === 'New') && (
+                  <button onClick={markAllProcessed} className={styles.secondaryBtn}>
+                    تحديد الظاهر كـ تم الشحن ✓
+                  </button>
+                )}
               </div>
-              <a href={`/api/orders/export${filterDate !== 'All' ? `?date=${encodeURIComponent(filterDate)}` : ''}`} className={styles.exportBtn} download>
-                <span>📥</span> تحميل ملف إكسيل
+
+              <a href={exportUrl} className={styles.exportBtn} download>
+                <span>📥</span> تحميل إكسيل ({filteredOrders.length})
               </a>
             </div>
 
+            {/* Product Separation Bar */}
+            <div className={styles.productFilterSection}>
+              <span className={styles.filterRowLabel}>🏷️ فصل حسب المنتج:</span>
+              <div className={styles.pillRow}>
+                {productTabs.map(tab => (
+                  <button
+                    key={tab.name}
+                    type="button"
+                    onClick={() => setFilterProduct(tab.name)}
+                    className={`${styles.filterPill} ${filterProduct === tab.name ? styles.filterPillActive : ''}`}
+                  >
+                    <span>{tab.name === 'All' ? 'كل المنتجات' : tab.name}</span>
+                    <span className={styles.pillCount}>{tab.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Quick Status + Quick Date Row */}
+            <div className={styles.quickFiltersBar}>
+              <div className={styles.pillRow}>
+                <span className={styles.filterRowLabel}>📌 الحالة:</span>
+                {[
+                  { id: 'All', label: 'الكل' },
+                  { id: 'New', label: '🔵 جديد' },
+                  { id: 'Confirmed', label: '🟡 تم التأكيد' },
+                  { id: 'Processed', label: '🟢 تم الشحن' },
+                  { id: 'Cancelled', label: '🔴 ملغي' },
+                ].map(st => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setFilterStatus(st.id)}
+                    className={`${styles.statusPill} ${filterStatus === st.id ? styles.statusPillActive : ''}`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className={styles.pillRow}>
+                <span className={styles.filterRowLabel}>📅 سريع:</span>
+                <button
+                  type="button"
+                  onClick={() => setFilterDate('All')}
+                  className={`${styles.statusPill} ${filterDate === 'All' ? styles.statusPillActive : ''}`}
+                >
+                  الكل
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterDate(todayStr)}
+                  className={`${styles.statusPill} ${filterDate === todayStr ? styles.statusPillActive : ''}`}
+                >
+                  اليوم
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterDate(yesterdayStr)}
+                  className={`${styles.statusPill} ${filterDate === yesterdayStr ? styles.statusPillActive : ''}`}
+                >
+                  أمس
+                </button>
+              </div>
+            </div>
+
             <div className={styles.statsContainer}>
-              <div className={styles.statCard}>
-                <span className={styles.statLabel}>إجمالي الطلبات</span>
+              <div className={styles.statCard} onClick={() => setFilterStatus('All')} style={{ cursor: 'pointer' }}>
+                <span className={styles.statLabel}>الطلبات المعروضة</span>
                 <span className={styles.statValue}>{filteredOrders.length}</span>
               </div>
-              <div className={`${styles.statCard} ${styles.new}`}>
-                <span className={styles.statLabel}>الطلبات الجديدة</span>
+              <div className={`${styles.statCard} ${styles.new}`} onClick={() => setFilterStatus('New')} style={{ cursor: 'pointer' }}>
+                <span className={styles.statLabel}>طلبات جديدة</span>
                 <span className={styles.statValue}>{filteredOrders.filter(o => o['الحالة'] === 'New').length}</span>
               </div>
-              <div className={`${styles.statCard} ${styles.processed}`}>
-                <span className={styles.statLabel}>تم التسليم (مقروء)</span>
-                <span className={styles.statValue}>{filteredOrders.filter(o => o['الحالة'] === 'Processed').length}</span>
+              <div className={`${styles.statCard} ${styles.processed}`} onClick={() => setFilterStatus('Processed')} style={{ cursor: 'pointer' }}>
+                <span className={styles.statLabel}>تم التأكيد / الشحن</span>
+                <span className={styles.statValue}>
+                  {filteredOrders.filter(o => o['الحالة'] === 'Processed' || o['الحالة'] === 'Confirmed').length}
+                </span>
+              </div>
+              <div className={`${styles.statCard} ${styles.revenueCard}`}>
+                <span className={styles.statLabel}>إجمالي المبيعات (بدون الملغي)</span>
+                <span className={styles.statValue}>{filteredRevenue.toLocaleString('en-US')} ج</span>
               </div>
             </div>
 
             {loading ? (
               <div className={styles.loading}>جاري جلب الطلبات...</div>
             ) : filteredOrders.length === 0 ? (
-              <div className={styles.emptyState}>لا توجد طلبات مطابقة للبحث أو التاريخ.</div>
+              <div className={styles.emptyState}>لا توجد طلبات مطابقة للفلاتر المختارة.</div>
             ) : (
               <div className={styles.tableResponsive}>
                 <table className={styles.table}>
@@ -823,27 +1119,38 @@ export default function AdminDashboard() {
                     <tr>
                       <th>الحالة</th>
                       <th>التاريخ والوقت</th>
-                      <th>العميل والهاتف</th>
+                      <th>العميل والموبايل</th>
                       <th>العنوان</th>
-                      <th>المنتج والمقاس</th>
+                      <th>المنتج والتفاصيل</th>
                       <th>الأسعار والشحن</th>
-                      <th>الإجراء</th>
+                      <th>إجراءات سريعة</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredOrders.map((order, idx) => {
-                      const isNew = order['الحالة'] === 'New';
+                      const status = order['الحالة'] || 'New';
+                      const isNew = status === 'New';
+                      const phone = formatEgyptianPhone(order['رقم الهاتف']);
+                      const dupCount = phone ? (phoneCounts.get(phone) || 0) : 0;
+                      const address = getOrderAddress(order);
+                      const prodTotal = getOrderProductsTotal(order);
+                      const shipping = getOrderShipping(order);
+                      const total = getOrderTotal(order);
+                      const isRowCopied = copiedRowId === order['رقم الطلب'];
+                      const prodCategory = extractOrderProductName(order, products);
+
                       return (
-                        <tr key={idx} className={isNew ? styles.newRow : ''}>
+                        <tr key={order['رقم الطلب'] || idx} className={isNew ? styles.newRow : ''}>
                           <td>
                             <select
-                              value={order['الحالة']}
+                              value={status}
                               onChange={(e) => updateStatus([order['رقم الطلب']], e.target.value)}
-                              className={`${styles.statusSelect} ${styles[order['الحالة'].toLowerCase()]}`}
+                              className={`${styles.statusSelect} ${styles[status.toLowerCase()] || ''}`}
                             >
-                              <option value="New">جديد</option>
-                              <option value="Processed">تم</option>
-                              <option value="Cancelled">ملغي</option>
+                              <option value="New">🔵 جديد</option>
+                              <option value="Confirmed">🟡 تم التأكيد</option>
+                              <option value="Processed">🟢 تم الشحن</option>
+                              <option value="Cancelled">🔴 ملغي</option>
                             </select>
                           </td>
                           <td className={styles.dateTimeCell}>
@@ -852,34 +1159,60 @@ export default function AdminDashboard() {
                           </td>
                           <td>
                             <div className={styles.customerName}>{order['اسم العميل']}</div>
-                            <div className={styles.customerPhone}>{order['رقم الهاتف']}</div>
+                            <div className={styles.customerPhone} dir="ltr">{phone || '-'}</div>
+                            {dupCount >= 2 && (
+                              <span className={styles.duplicateBadge} title={`هذا الرقم طلب ${dupCount} مرات`}>
+                                ⚠️ مكرر ({dupCount})
+                              </span>
+                            )}
                           </td>
                           <td className={styles.addressCell}>
                             <div className={styles.govTag}>{order['المحافظة']}</div>
-                            <div className={styles.addressText}>{order['العنوان بالتفصيل']}</div>
+                            <div className={styles.addressText}>{address || '-'}</div>
+                            {order['ملاحظات'] && (
+                              <div className={styles.orderNoteInline}>📝 {order['ملاحظات']}</div>
+                            )}
                           </td>
                           <td className={styles.itemsCell}>
+                            <span className={styles.productTag}>{prodCategory}</span>
                             <pre className={styles.preItems}>{order['المنتجات']}</pre>
                           </td>
                           <td className={styles.priceCell}>
-                            <div>منتجات: {order['سعر المنتجات'] ? `${order['سعر المنتجات']} ج` : '-'}</div>
-                            <div>شحن: {order['الشحن'] ? `${order['الشحن']} ج` : '-'}</div>
-                            <div className={styles.totalPrice}>الإجمالي: {order['الإجمالي الكلي'] ? `${order['الإجمالي الكلي']} ج` : '-'}</div>
+                            <div>منتجات: <strong>{prodTotal ? `${prodTotal} ج` : '-'}</strong></div>
+                            <div>شحن: <strong>{shipping ? `${shipping} ج` : '-'}</strong></div>
+                            <div className={styles.totalPrice}>الإجمالي: {total ? `${total} ج` : '-'}</div>
                           </td>
                           <td>
                             <div className={styles.actionCell}>
+                              {phone && (
+                                <a
+                                  href={buildWhatsAppUrl(order)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={styles.whatsappBtn}
+                                  title="تأكيد الطلب عبر واتساب"
+                                >
+                                  💬 واتساب
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                className={`${styles.quickCopyBtn} ${isRowCopied ? styles.quickCopyBtnDone : ''}`}
+                                title="نسخ تفاصيل الطلب فوراً"
+                                onClick={() => handleQuickCopy(order)}
+                              >
+                                {isRowCopied ? '✓ تم' : '📋 نسخ'}
+                              </button>
                               <button 
+                                type="button"
                                 className={styles.iconBtn}
-                                title="عرض ونسخ تفاصيل الطلب"
+                                title="عرض تفاصيل الطلب"
                                 onClick={() => {
                                   setViewOrder(order);
                                   setCopied(false);
                                 }}
                               >
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                  <circle cx="12" cy="12" r="3"></circle>
-                                </svg>
+                                👁️
                               </button>
                             </div>
                           </td>
@@ -1530,27 +1863,27 @@ export default function AdminDashboard() {
             
             <div className={styles.modalBody}>
               <div className={styles.orderSummaryText}>
-                {`📦 تفاصيل الطلب (${viewOrder['رقم الطلب']}):
-👤 العميل: ${viewOrder['اسم العميل']}
-📞 الهاتف: ${viewOrder['رقم الهاتف']}
-📍 المحافظة: ${viewOrder['المحافظة']}
-🏠 العنوان: ${viewOrder['العنوان بالتفصيل']}
-🏷️ المنتجات:
-${viewOrder['المنتجات']}
-💵 سعر المنتجات: ${viewOrder['سعر المنتجات']} جنيه
-🚚 الشحن: ${viewOrder['الشحن']} جنيه
-💰 الإجمالي الكلي: ${viewOrder['الإجمالي الكلي']} جنيه
-📝 ملاحظات: ${viewOrder['ملاحظات'] || 'لا يوجد'}
-⏰ التاريخ: ${viewOrder['التاريخ والوقت']}`}
+                {buildOrderCopyText(viewOrder)}
               </div>
             </div>
 
-            <div className={styles.modalFooter}>
+            <div className={styles.modalFooter} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              {formatEgyptianPhone(viewOrder['رقم الهاتف']) && (
+                <a
+                  href={buildWhatsAppUrl(viewOrder)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.whatsappBtn}
+                  style={{ padding: '12px 18px', fontSize: '14px' }}
+                >
+                  💬 تأكيد الطلب على واتساب
+                </a>
+              )}
               <button 
                 className={`${styles.copyBtn} ${copied ? styles.copiedBtn : ''}`}
+                style={{ flex: 1 }}
                 onClick={() => {
-                  const textToCopy = `📦 تفاصيل الطلب (${viewOrder['رقم الطلب']}):\n👤 العميل: ${viewOrder['اسم العميل']}\n📞 الهاتف: ${viewOrder['رقم الهاتف']}\n📍 المحافظة: ${viewOrder['المحافظة']}\n🏠 العنوان: ${viewOrder['العنوان بالتفصيل']}\n🏷️ المنتجات:\n${viewOrder['المنتجات']}\n💵 سعر المنتجات: ${viewOrder['سعر المنتجات']} جنيه\n🚚 الشحن: ${viewOrder['الشحن']} جنيه\n💰 الإجمالي الكلي: ${viewOrder['الإجمالي الكلي']} جنيه\n📝 ملاحظات: ${viewOrder['ملاحظات'] || 'لا يوجد'}\n⏰ التاريخ: ${viewOrder['التاريخ والوقت']}`;
-                  navigator.clipboard.writeText(textToCopy);
+                  navigator.clipboard.writeText(buildOrderCopyText(viewOrder));
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}

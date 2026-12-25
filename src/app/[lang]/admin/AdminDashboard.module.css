@@ -1148,6 +1148,197 @@ input:checked + .slider:before {
   white-space: nowrap;
 }
 
+/* Product & Status Filter Bars */
+.productFilterSection {
+  background: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.quickFiltersBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filterRowLabel {
+  font-size: 13px;
+  font-weight: 800;
+  color: #343a40;
+  white-space: nowrap;
+}
+
+.pillRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #dee2e6;
+  background: #f8f9fa;
+  color: #212529;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filterPill:hover {
+  border-color: #111;
+  background: #fff;
+}
+
+.filterPillActive {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.pillCount {
+  background: rgba(0, 0, 0, 0.08);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.filterPillActive .pillCount {
+  background: #d4b88c;
+  color: #111;
+}
+
+.statusPill {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #dee2e6;
+  background: #ffffff;
+  color: #495057;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.statusPill:hover {
+  border-color: #115e34;
+  color: #115e34;
+}
+
+.statusPillActive {
+  background: #115e34;
+  color: #ffffff;
+  border-color: #115e34;
+}
+
+.revenueCard {
+  border-right: 4px solid #d4b88c;
+}
+
+.revenueCard .statValue {
+  color: #115e34;
+}
+
+.confirmed {
+  background-color: #fff3cd !important;
+  color: #856404 !important;
+  border-color: #ffeeba !important;
+}
+
+.duplicateBadge {
+  display: inline-block;
+  margin-top: 4px;
+  background: #fff3cd;
+  color: #995404;
+  border: 1px solid #ffe08a;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.productTag {
+  display: inline-block;
+  margin-bottom: 5px;
+  background: #f2ece1;
+  color: #3d3121;
+  border: 1px solid #dfd3bd;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.orderNoteInline {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #856404;
+  background: #fff9e6;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.whatsappBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #25d366;
+  color: #ffffff;
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+
+.whatsappBtn:hover {
+  background: #1ebe5d;
+}
+
+.quickCopyBtn {
+  background: #f1f3f5;
+  color: #212529;
+  border: 1px solid #ced4da;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.quickCopyBtn:hover {
+  background: #e9ecef;
+}
+
+.quickCopyBtnDone {
+  background: #115e34;
+  color: #fff;
+  border-color: #115e34;
+}
+
+
 
 
 
