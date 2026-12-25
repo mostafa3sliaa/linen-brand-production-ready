@@ -1193,25 +1193,28 @@ export default function AdminDashboard() {
                                   💬 واتساب
                                 </a>
                               )}
-                              <button
-                                type="button"
-                                className={`${styles.quickCopyBtn} ${isRowCopied ? styles.quickCopyBtnDone : ''}`}
-                                title="نسخ تفاصيل الطلب فوراً"
-                                onClick={() => handleQuickCopy(order)}
-                              >
-                                {isRowCopied ? '✓ تم' : '📋 نسخ'}
-                              </button>
-                              <button 
-                                type="button"
-                                className={styles.iconBtn}
-                                title="عرض تفاصيل الطلب"
-                                onClick={() => {
-                                  setViewOrder(order);
-                                  setCopied(false);
-                                }}
-                              >
-                                👁️
-                              </button>
+                              <div className={styles.actionSubRow}>
+                                <button
+                                  type="button"
+                                  className={`${styles.quickCopyBtn} ${isRowCopied ? styles.quickCopyBtnDone : ''}`}
+                                  style={{ flex: 1 }}
+                                  title="نسخ تفاصيل الطلب فوراً"
+                                  onClick={() => handleQuickCopy(order)}
+                                >
+                                  {isRowCopied ? '✓ تم' : '📋 نسخ'}
+                                </button>
+                                <button 
+                                  type="button"
+                                  className={styles.iconBtn}
+                                  title="عرض تفاصيل الطلب"
+                                  onClick={() => {
+                                    setViewOrder(order);
+                                    setCopied(false);
+                                  }}
+                                >
+                                  👁️
+                                </button>
+                              </div>
                             </div>
                           </td>
                         </tr>
