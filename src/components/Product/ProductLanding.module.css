@@ -519,13 +519,19 @@
 
 .successPopup {
   background: var(--color-white);
-  padding: var(--space-8);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+  padding: 24px 22px;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
   text-align: center;
-  max-width: 400px;
+  max-width: 440px;
   width: 100%;
-  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  max-height: 92vh;
+  overflow-y: auto;
+  animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reviewPopup {
+  max-width: 480px;
 }
 
 .successIcon {
@@ -616,98 +622,326 @@
 
 /* Success Popup Invoice Styles */
 .invoiceBox {
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-radius: var(--radius-sm);
-  padding: var(--space-4);
-  margin: var(--space-4) 0;
+  background: #fbfaf7;
+  border: 1px solid #e7dfd0;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 12px 0 16px;
   text-align: right;
   width: 100%;
 }
 
+.invoiceHeaderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
 .invoiceTitle {
-  font-size: var(--text-base);
-  font-weight: 700;
-  color: var(--color-black);
-  margin-bottom: var(--space-3);
-  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #143322;
+  margin: 0;
+}
+
+.invoiceCountPill {
+  background: #e6f5ec;
+  color: #0e5a31;
+  border: 1px solid #bfe3cd;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .invoiceItems {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 10px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+
+.invoiceItemCard {
+  background: #ffffff;
+  border: 1px solid #ece6da;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.invoiceItemTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.invoiceThumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #e5dfd2;
+  flex-shrink: 0;
+  background: #f3f4f6;
+}
+
+.invoiceItemInfo {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+
+.invoiceProductName {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #12281d;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.invoiceVariantRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.invoiceVariantChip {
+  background: #f5efe1;
+  color: #6b4e1e;
+  border: 1px solid #e4d4b3;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.invoiceSizeChip {
+  background: #eef2f7;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.invoiceRemoveBtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.invoiceRemoveBtn:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.invoiceItemBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px dashed #ede7db;
+}
+
+.invoiceQtyControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f4f6f5;
+  border: 1px solid #dce3df;
+  border-radius: 999px;
+  padding: 2px 5px;
+}
+
+.qtyStepBtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0f4c2c;
+  border: 1px solid #cfd9d3;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.qtyStepBtn:hover:not(:disabled) {
+  background: #115e34;
+  color: #ffffff;
+  border-color: #115e34;
+}
+
+.qtyValue {
+  min-width: 22px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.invoiceItemPrice {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0e5a31;
+}
+
+.quickAddBox {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #dfd6c5;
+  text-align: start;
+}
+
+.quickAddLabel {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7c5b24;
+  margin-bottom: 8px;
+}
+
+.quickAddList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quickAddChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  background: #ffffff;
+  border: 1px solid #d5c7ab;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #163a27;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quickAddChip:hover:not(:disabled) {
+  background: #edf9f2;
+  border-color: #115e34;
+  transform: translateY(-1px);
+}
+
+.quickAddThumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #e5e7eb;
+}
+
+.quickAddDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
 .invoiceItem, .invoiceRow {
   display: flex;
   justify-content: space-between;
-  font-size: var(--text-sm);
-  color: var(--color-dark-grey);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 5px;
 }
 
 .invoiceDivider {
   height: 1px;
-  background: #dee2e6;
-  margin: var(--space-3) 0;
+  background: #e2dac9;
+  margin: 12px 0 10px;
 }
 
 .invoiceTotal {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--color-black);
+  font-size: 17px;
+  font-weight: 900;
+  color: #0d5c32;
+  margin-top: 6px;
+  margin-bottom: 0;
+  padding-top: 6px;
+  border-top: 1px dashed #cfe3d6;
 }
 
 .successNote {
-  font-size: var(--text-sm);
-  color: var(--color-dark-grey);
-  margin-bottom: var(--space-5);
+  font-size: 13.5px;
+  color: #5c5346;
+  margin-bottom: 10px;
 }
 
 .closeSuccessBtn {
-  background: #115e34;
+  background: linear-gradient(135deg, #14703e 0%, #0d4e2b 100%);
   color: white;
   border: none;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  font-weight: 600;
+  padding: 13px 20px;
+  border-radius: 12px;
+  font-size: 15.5px;
+  font-weight: 800;
   cursor: pointer;
   width: 100%;
-  transition: background 0.3s;
+  box-shadow: 0 6px 16px rgba(17, 94, 52, 0.24);
+  transition: all 0.2s ease;
 }
 
 .closeSuccessBtn:hover:not(:disabled) {
-  background: #0d4626;
+  background: linear-gradient(135deg, #105e34 0%, #093b20 100%);
+  transform: translateY(-1px);
 }
 
 .closeSuccessBtn:disabled {
-  opacity: 0.7;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
 .reviewActions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .cancelReviewBtn {
-  background: #d32f2f;
-  color: white;
-  border: none;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  font-weight: 600;
+  background: #fff5f5;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
   width: 100%;
-  transition: all 0.3s;
+  transition: all 0.2s ease;
 }
 
 .cancelReviewBtn:hover:not(:disabled) {
-  background: #b71c1c;
+  background: #fee2e2;
 }
 
 .cancelReviewBtn:disabled {

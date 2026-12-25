@@ -1,7 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import ImageGallery from './ImageGallery';
 import SizeGuideModal from './SizeGuideModal';
 import MiniCartDrawer from './MiniCartDrawer';
@@ -42,7 +41,6 @@ type CartItem = {
 };
 
 export default function ProductLanding({ lang, initialProduct }: { lang: string; initialProduct?: any }) {
-  const router = useRouter();
   const isAr = lang === 'ar';
   const PRODUCT = initialProduct || productsData.products[0];
   const productShipping = typeof PRODUCT?.shipping === 'number' ? PRODUCT.shipping : (Number(PRODUCT?.shipping) || 50);
@@ -99,7 +97,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   const [reviewMode, setReviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [redirectSeconds, setRedirectSeconds] = useState(5);
+  const [redirectSeconds, setRedirectSeconds] = useState(4);
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -126,18 +124,18 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
     localStorage.setItem('linen_brand_user_info', JSON.stringify(formData));
   }, [formData]);
 
-  // Handle success popup countdown and auto-redirect to main storefront
+  // Handle success popup countdown and mandatory auto-redirect to main storefront
   useEffect(() => {
     if (!submitted) return;
     if (redirectSeconds <= 0) {
-      router.push(`/${lang}`);
+      window.location.assign(`/${lang}`);
       return;
     }
     const timer = setTimeout(() => {
       setRedirectSeconds((prev) => prev - 1);
     }, 1000);
     return () => clearTimeout(timer);
-  }, [submitted, redirectSeconds, lang, router]);
+  }, [submitted, redirectSeconds, lang]);
 
   const checkoutRef = useRef<HTMLDivElement>(null);
 
@@ -217,7 +215,38 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
   };
 
   const removeItem = (id: string) => {
-    setCart(cart.filter(item => item.id !== id));
+    const nextCart = cart.filter(item => item.id !== id);
+    setCart(nextCart);
+    if (nextCart.length === 0) {
+      setReviewMode(false);
+    }
+  };
+
+  const addQuickColorInReview = (color: any) => {
+    if (!color) return;
+    const normalizedSize = hasSizes ? activeSize : '';
+    const itemKey = `${PRODUCT.id || 'p'}-${color.id}-${normalizedSize || 'nosize'}-${gender}`;
+    const existingItem = cart.find(item => item.id === itemKey);
+    if (existingItem) {
+      updateQuantity(existingItem.id, 1);
+      return;
+    }
+    const itemImage =
+      gender === 'women' && color.femaleImages
+        ? color.femaleImages[0]
+        : (color.images?.[0] || PRODUCT?.images?.[0] || '/images/black-suit.jpg');
+    const newItem: CartItem = {
+      id: itemKey,
+      productName: getSafeText(PRODUCT?.name, isAr, 'منتج'),
+      colorId: color.id,
+      colorLabel: getSafeText(color?.label, isAr, 'افتراضي'),
+      size: normalizedSize,
+      price: Number(PRODUCT?.price) || 0,
+      quantity: 1,
+      colorImage: itemImage,
+      gender,
+    };
+    setCart([...cart, newItem]);
   };
 
   const handleCheckoutClick = () => {
@@ -305,7 +334,7 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
 
       if (res.ok) {
         setReviewMode(false);
-        setRedirectSeconds(5);
+        setRedirectSeconds(4);
         setSubmitted(true);
         
         // Pixel Event: Purchase / CompletePayment
@@ -604,55 +633,170 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
           </div>
         )}
 
-        {/* Review Order Popup */}
+        {/* Interactive Review Order Popup */}
         {reviewMode && (
           <div className={styles.successPopupOverlay}>
-            <div className={styles.successPopup}>
-              <h3>{isAr ? 'مراجعة وتأكيد الطلب' : 'Review Your Order'}</h3>
-              <p className={styles.successNote}>{isAr ? 'يرجى مراجعة تفاصيل طلبك قبل التأكيد النهائي.' : 'Please review your order details before confirming.'}</p>
-              
+            <div className={`${styles.successPopup} ${styles.reviewPopup}`}>
+              <h3>{isAr ? 'مراجعة وتأكيد الطلب' : 'Review & Edit Your Order'}</h3>
+              <p className={styles.successNote}>
+                {isAr
+                  ? 'راجع منتجاتك — يمكنك تعديل الكمية أو إضافة شكل آخر بنفس مصاريف الشحن.'
+                  : 'Review your items — adjust quantities or add another style with the same shipping fee.'}
+              </p>
+
               <div className={styles.invoiceBox}>
-                <h4 className={styles.invoiceTitle}>{isAr ? 'الفاتورة' : 'Invoice'}</h4>
+                <div className={styles.invoiceHeaderBar}>
+                  <h4 className={styles.invoiceTitle}>{isAr ? 'تفاصيل الفاتورة' : 'Order Summary'}</h4>
+                  <span className={styles.invoiceCountPill}>
+                    {isAr ? `${cartItemsCount} قطعة` : `${cartItemsCount} item(s)`}
+                  </span>
+                </div>
+
                 <div className={styles.invoiceItems}>
-                  {cart.map((item: any, idx: number) => (
-                    <div key={idx} className={styles.invoiceItem}>
-                      <span>{item.quantity}x {item.colorLabel}{item.size ? ` - ${item.size}` : ''}</span>
-                      <span>{item.price * item.quantity} {isAr ? 'ج.م' : 'EGP'}</span>
+                  {cart.map((item) => (
+                    <div key={item.id} className={styles.invoiceItemCard}>
+                      <div className={styles.invoiceItemTop}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.colorImage || '/images/black-suit.jpg'}
+                          alt={item.colorLabel}
+                          className={styles.invoiceThumb}
+                        />
+                        <div className={styles.invoiceItemInfo}>
+                          <div className={styles.invoiceProductName}>
+                            {item.productName || getSafeText(PRODUCT?.name, isAr, 'منتج')}
+                          </div>
+                          <div className={styles.invoiceVariantRow}>
+                            <span className={styles.invoiceVariantChip}>{item.colorLabel}</span>
+                            {item.size && (
+                              <span className={styles.invoiceSizeChip}>
+                                {isAr ? `مقاس ${item.size}` : `Size ${item.size}`}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className={styles.invoiceRemoveBtn}
+                          onClick={() => removeItem(item.id)}
+                          disabled={isSubmitting}
+                          title={isAr ? 'حذف الصنف' : 'Remove item'}
+                          aria-label={isAr ? 'حذف الصنف' : 'Remove item'}
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      <div className={styles.invoiceItemBottom}>
+                        <div className={styles.invoiceQtyControl}>
+                          <button
+                            type="button"
+                            className={styles.qtyStepBtn}
+                            onClick={() =>
+                              item.quantity > 1
+                                ? updateQuantity(item.id, -1)
+                                : removeItem(item.id)
+                            }
+                            disabled={isSubmitting}
+                            aria-label={isAr ? 'تقليل الكمية' : 'Decrease quantity'}
+                          >
+                            −
+                          </button>
+                          <span className={styles.qtyValue}>{item.quantity}</span>
+                          <button
+                            type="button"
+                            className={styles.qtyStepBtn}
+                            onClick={() => updateQuantity(item.id, 1)}
+                            disabled={isSubmitting}
+                            aria-label={isAr ? 'زيادة الكمية' : 'Increase quantity'}
+                          >
+                            +
+                          </button>
+                        </div>
+                        <span className={styles.invoiceItemPrice}>
+                          {item.price * item.quantity} {isAr ? 'ج.م' : 'EGP'}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
+
+                {/* Quick-add other styles/colors of the same product right inside the review modal */}
+                {Array.isArray(PRODUCT?.colors) && PRODUCT.colors.length > 1 && (
+                  <div className={styles.quickAddBox}>
+                    <div className={styles.quickAddLabel}>
+                      {isAr
+                        ? '+ أضف شكل / لون آخر (بدون شحن إضافي):'
+                        : '+ Add another style/color (same shipping):'}
+                    </div>
+                    <div className={styles.quickAddList}>
+                      {PRODUCT.colors.map((c: any) => {
+                        const thumb = c.images?.[0];
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            className={styles.quickAddChip}
+                            onClick={() => addQuickColorInReview(c)}
+                            disabled={isSubmitting}
+                          >
+                            {thumb ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={thumb} alt={getSafeText(c.label, isAr)} className={styles.quickAddThumb} />
+                            ) : (
+                              <span
+                                className={styles.quickAddDot}
+                                style={{ backgroundColor: c.hex || '#115e34' }}
+                              />
+                            )}
+                            <span>+ {getSafeText(c.label, isAr)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className={styles.invoiceDivider}></div>
                 <div className={styles.invoiceRow}>
-                  <span>{isAr ? 'الشحن' : 'Shipping'}</span>
+                  <span>{isAr ? 'قيمة المنتجات' : 'Products Subtotal'}</span>
+                  <span>{cartSubtotal} {isAr ? 'ج.م' : 'EGP'}</span>
+                </div>
+                <div className={styles.invoiceRow}>
+                  <span>{isAr ? 'مصاريف الشحن' : 'Shipping'}</span>
                   <span>{productShipping} {isAr ? 'ج.م' : 'EGP'}</span>
                 </div>
                 <div className={`${styles.invoiceRow} ${styles.invoiceTotal}`}>
-                  <span>{isAr ? 'الإجمالي' : 'Total'}</span>
+                  <span>{isAr ? 'الإجمالي عند الاستلام' : 'Total on Delivery'}</span>
                   <span>{cartTotal} {isAr ? 'ج.م' : 'EGP'}</span>
                 </div>
               </div>
-              
+
               <div className={styles.reviewActions}>
-                <button 
-                  className={styles.closeSuccessBtn} 
+                <button
+                  type="button"
+                  className={styles.closeSuccessBtn}
                   onClick={submitFinalOrder}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || cart.length === 0}
                 >
-                  {isSubmitting ? (isAr ? 'جاري الإرسال...' : 'Submitting...') : (isAr ? 'إتمام الطلب ❤️' : 'Complete Order ❤️')}
+                  {isSubmitting
+                    ? (isAr ? 'جاري تسجيل الطلب...' : 'Submitting...')
+                    : (isAr ? `تأكيد وإتمام الطلب (${cartTotal} ج.م) ❤️` : `Confirm Order (${cartTotal} EGP) ❤️`)}
                 </button>
-                <button 
-                  className={styles.cancelReviewBtn} 
+                <button
+                  type="button"
+                  className={styles.cancelReviewBtn}
                   onClick={() => setReviewMode(false)}
                   disabled={isSubmitting}
                 >
-                  {isAr ? 'إلغاء الطلب 💔' : 'Cancel Order 💔'}
+                  {isAr ? 'رجوع لتعديل البيانات' : 'Back to Edit Details'}
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Order Confirmed Popup + Auto Redirect to Storefront */}
+        {/* Order Confirmed Popup + Mandatory Auto Redirect to Storefront */}
         {submitted && (
           <div className={styles.successPopupOverlay}>
             <div className={styles.successPopup}>
@@ -668,13 +812,13 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
               </div>
               <p className={styles.successCountdown}>
                 {isAr
-                  ? `جاري تحويلك لباقي المنتجات خلال ${redirectSeconds} ثواني...`
+                  ? `جاري تحويلك تلقائياً لباقي منتجات المتجر خلال ${redirectSeconds} ثواني...`
                   : `Redirecting you to browse more products in ${redirectSeconds}s...`}
               </p>
               <button
                 type="button"
                 className={styles.browseMoreBtn}
-                onClick={() => router.push(`/${lang}`)}
+                onClick={() => window.location.assign(`/${lang}`)}
               >
                 {isAr ? '🛍️ تصفح باقي المنتجات الآن' : '🛍️ Browse More Products Now'}
               </button>
