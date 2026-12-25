@@ -78,52 +78,158 @@
 }
 
 .title {
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  color: var(--color-black);
-  margin-bottom: 0;
-  line-height: 1.1;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  font-weight: 800;
+  color: #12281d;
+  background: linear-gradient(135deg, #0d261a 0%, #146339 62%, #a67c3b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 4px;
+  line-height: 1.32;
 }
 
-.price {
-  font-size: var(--text-3xl); /* Make price bigger */
+.priceCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, #edf9f2 0%, #fdf9ee 100%);
+  border: 1.5px solid #bfe3cd;
+  border-inline-start: 5px solid #116638;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(17, 94, 52, 0.08);
+}
+
+.priceMain {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.priceAmount {
+  font-size: clamp(1.95rem, 3.2vw, 2.4rem);
+  font-weight: 900;
+  color: #0d5c32;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.priceCurrency {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #8c6626;
+}
+
+.priceBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.codBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #115e34;
+  color: #ffffff;
+  font-size: 12.5px;
   font-weight: 700;
-  color: var(--color-black);
+  box-shadow: 0 2px 6px rgba(17, 94, 52, 0.2);
+}
+
+.shippingPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #7c5b24;
+  border: 1px solid #e5d2ad;
+  font-size: 12.5px;
+  font-weight: 700;
 }
 
 .featuresList {
   list-style: none;
-  padding: 0;
-  margin: var(--space-2) 0 var(--space-4);
+  padding: 16px 18px;
+  margin: var(--space-1) 0 var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 11px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbf8f1 100%);
+  border: 1px solid #ece3d0;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(138, 108, 56, 0.05);
 }
 
 .featuresList li {
-  font-size: var(--text-base);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
   font-weight: 600;
-  color: #1f2937;
+  color: #243b30;
+  line-height: 1.55;
+}
+
+.featureCheck {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #167a44, #0f5630);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  margin-top: 1px;
+  box-shadow: 0 2px 6px rgba(17, 94, 52, 0.22);
+}
+
+.featureText {
+  color: #22382d;
 }
 
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 .sectionTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #222222;
+  letter-spacing: 0.01em;
+  color: #5c5140;
   margin: 0;
 }
 
 .sectionTitle span {
-  font-weight: 700;
-  color: var(--color-black);
+  font-weight: 800;
+  color: #0f4c2c;
+}
+
+.selectedValuePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: #f5efe1;
+  border: 1px solid #dfd0b0;
+  color: #0f4c2c;
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .sizeHeader {
@@ -376,21 +482,22 @@
 
 .ctaBtn {
   width: 100%;
-  padding: var(--space-4);
-  background: #115e34; /* Premium Deep Green */
+  padding: 16px var(--space-4);
+  background: linear-gradient(135deg, #14703e 0%, #0d4e2b 100%);
   color: var(--color-white);
-  font-weight: 700;
+  font-weight: 800;
   font-size: var(--text-lg);
-  border-radius: var(--radius-sm);
-  transition: all 0.3s ease;
-  margin-top: var(--space-4);
-  box-shadow: 0 4px 15px rgba(17, 94, 52, 0.2);
+  border-radius: 14px;
+  border: 1px solid rgba(212, 184, 140, 0.45);
+  transition: all 0.25s ease;
+  margin-top: var(--space-2);
+  box-shadow: 0 8px 20px rgba(17, 94, 52, 0.25);
 }
 
 .ctaBtn:hover {
-  background: #0d4626;
+  background: linear-gradient(135deg, #105e34 0%, #093b20 100%);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(17, 94, 52, 0.3);
+  box-shadow: 0 10px 24px rgba(17, 94, 52, 0.34);
 }
 
 .ctaBtn:active {

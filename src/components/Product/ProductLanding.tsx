@@ -400,7 +400,20 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
             </div>
           )}
 
-          <p className={styles.price}>{PRODUCT.price} {isAr ? 'جنيه' : 'EGP'}</p>
+          <div className={styles.priceCard}>
+            <div className={styles.priceMain}>
+              <span className={styles.priceAmount}>{PRODUCT.price}</span>
+              <span className={styles.priceCurrency}>{isAr ? 'جنيه' : 'EGP'}</span>
+            </div>
+            <div className={styles.priceBadges}>
+              <span className={styles.codBadge}>
+                {isAr ? '✓ الدفع عند الاستلام' : '✓ Cash on Delivery'}
+              </span>
+              <span className={styles.shippingPill}>
+                {isAr ? `الشحن ${productShipping} ج.م` : `Shipping ${productShipping} EGP`}
+              </span>
+            </div>
+          </div>
           
           {PRODUCT?.videoUrl && (
             <div style={{ margin: '10px 0 16px' }}>
@@ -429,14 +442,22 @@ export default function ProductLanding({ lang, initialProduct }: { lang: string;
           )}
 
           {/* Bullet points under price */}
-          <ul className={styles.featuresList}>
-            {(isAr ? PRODUCT?.features?.ar : PRODUCT?.features?.en)?.map((feature: any, idx: number) => (
-              <li key={idx}>✓ {feature}</li>
-            ))}
-          </ul>
+          {Array.isArray(isAr ? PRODUCT?.features?.ar : PRODUCT?.features?.en) &&
+            (isAr ? PRODUCT?.features?.ar : PRODUCT?.features?.en).length > 0 && (
+              <ul className={styles.featuresList}>
+                {(isAr ? PRODUCT?.features?.ar : PRODUCT?.features?.en)?.map((feature: any, idx: number) => (
+                  <li key={idx}>
+                    <span className={styles.featureCheck} aria-hidden="true">✓</span>
+                    <span className={styles.featureText}>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           
           <div className={styles.section}>
-            <h3 className={styles.sectionTitle}>{isAr ? 'اللون' : 'Color'}: <span>{isAr ? activeColor.label.ar : activeColor.label.en}</span></h3>
+            <h3 className={styles.sectionTitle}>
+              {isAr ? 'اللون' : 'Color'}: <span className={styles.selectedValuePill}>{isAr ? activeColor.label.ar : activeColor.label.en}</span>
+            </h3>
             <div className={styles.colorOptions}>
               {PRODUCT?.colors?.map((color: any) => (
                 <button
